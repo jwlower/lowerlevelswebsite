@@ -12,9 +12,10 @@ import { el, card, section, field, modal, rulesHtml, notice, choiceList, toast, 
 import * as rules from "./rules.js";
 import { creatureRefLinks, statBlock, findCreature, creatureSubtitle, showCreature } from "./statblock.js";
 import { showSpell, showReference } from "./glossary.js";
+import { itemKind } from "./compendium.js";
 import {
 	isUnpackable, unpack, packSummary, sellDialog, groupChoiceDialog,
-	customItemList, itemValueGp,
+	customItemList, itemValueGp, buyDialog, purseCp, formatCoin,
 } from "./items.js";
 
 /* ------------------------------------------------------------------ *
@@ -649,85 +650,206 @@ function showSpeciesDetail(sp) {
  * cannot be chosen again: taking Elvish twice because the species gave it and
  * the background offered it is the classic wasted pick.
  */
+/**
+ * The languages section.
+ *
+ * Languages come from your origin in both editions -- 2024 through the flat
+ * "Common plus two of your choice" rule, 2014 through species and background --
+ * so this lives on the Background step.
+ *
+ * Two things beyond the printed list matter here. The reference file that holds
+ * the language list is fetched on demand, so the pickers mount a placeholder and
+ * fill in when it arrives; reading `db.reference` directly produced an empty
+ * list and a grant that looked broken. And a table's languages are its own: any
+ * grant can be spent on a name you type, and you can add languages by hand
+ * whenever you like.
+ */
 function languageSection(ctx) {
-	const { session } = ctx;
-	const char = session.character;
-	const state = rules.languages(char);
+	const host = el("div.lang-section", {}, [el("p.muted", { text: "Loading languages…" })]);
 
-	const pool = (db.reference?.languages ?? [])
-		.filter((l) => !l.edition || l.edition === (char.edition ?? "2024"))
-		// Standard languages first; the rare and exotic ones still appear, since a
-		// DM may well allow them.
-		.sort((a, b) => {
-			const rank = (x) => (x.type === "standard" ? 0 : x.type === "rare" || x.type === "exotic" ? 1 : 2);
-			return rank(a) - rank(b) || a.name.localeCompare(b.name);
-		});
+	const build = () => {
+		const { session } = ctx;
+		const char = session.character;
+		const state = rules.languages(char);
+		const edition = char.edition ?? "2024";
 
-	const known = new Set(state.known.map((l) => l.name.toLowerCase()));
+		const pool = (db.reference?.languages ?? [])
+			.filter((l) => !l.edition || l.edition === edition)
+			// Standard languages first; the rare and exotic ones still appear, since
+			// a DM may well allow them.
+			.sort((a, b) => {
+				const rank = (x) => (x.type === "standard" ? 0 : x.type === "rare" || x.type === "exotic" ? 1 : 2);
+				return rank(a) - rank(b) || a.name.localeCompare(b.name);
+			});
 
-	const nodes = [
-		// What is already spoken, and why.
-		el("div.lang-known", {}, state.known.length
+		const known = new Set(state.known.map((l) => l.name.toLowerCase()));
+		const nodes = [];
+
+		/* --- what is already spoken, and why ------------------------- */
+		nodes.push(el("div.lang-known", {}, state.known.length
 			? state.known.map((l) =>
 				el("span.lang-chip", {}, [
-					refLink(l.name, `language|${l.name}|`),
+					// A language invented at the table has no entry to open.
+					pool.some((p) => p.name === l.name)
+						? refLink(l.name, `language|${l.name}|`)
+						: el("span", { text: l.name }),
 					el("span.lang-chip__src", { text: l.source }),
 				]))
-			: [el("span.muted", { text: "None yet." })]),
-	];
+			: [el("span.muted", { text: "None yet." })]));
 
-	// One picker per outstanding grant.
-	for (const grant of state.pending) {
-		const picked = grant.bucket.startsWith("feat:")
-			? (char.languageChoices?.feat?.[grant.bucket.slice(5)] ?? [])
-			: (char.languageChoices?.[grant.bucket] ?? []);
+		/* --- one picker per outstanding grant ------------------------ */
+		for (const grant of state.grants) {
+			const isFeat = grant.bucket.startsWith("feat:");
+			const featName = isFeat ? grant.bucket.slice(5) : null;
+			const picked = isFeat
+				? (char.languageChoices?.feat?.[featName] ?? [])
+				: (char.languageChoices?.[grant.bucket] ?? []);
 
-		const write = (ids) => {
-			session.update((c) => {
-				const lc = { ...(c.languageChoices ?? {}) };
-				if (grant.bucket.startsWith("feat:")) {
-					lc.feat = { ...(lc.feat ?? {}), [grant.bucket.slice(5)]: ids };
-				} else {
-					lc[grant.bucket] = ids;
-				}
-				return { ...c, languageChoices: lc };
-			});
-			ctx.rerender();
-		};
+			const write = (ids) => {
+				session.update((c) => {
+					const lc = { ...(c.languageChoices ?? {}) };
+					if (isFeat) lc.feat = { ...(lc.feat ?? {}), [featName]: ids };
+					else lc[grant.bucket] = ids;
+					return { ...c, languageChoices: lc };
+				});
+				build();
+			};
 
-		nodes.push(section(
-			`${grant.source}: choose ${grant.total} language${grant.total === 1 ? "" : "s"}`,
-			grant.count < grant.total
-				? `${grant.count} still to choose.`
-				: null,
-			choiceList({
-				options: pool.map((l) => ({
+			// Anything typed in is added to the options so it shows as a chosen chip
+			// alongside the printed languages, rather than living somewhere separate.
+			const custom = picked.filter((name) => !pool.some((l) => l.name === name));
+			const options = [
+				...pool.map((l) => ({
 					id: l.name,
 					label: l.name,
 					hint: known.has(l.name.toLowerCase()) && !picked.includes(l.name)
 						? "already known"
 						: (l.type ?? ""),
 				})),
-				selected: picked,
-				max: grant.total,
-				// Known languages are shown greyed rather than hidden, so it is clear
-				// why they cannot be taken again.
-				disabledIds: new Set(
-					[...known]
-						.map((lower) => pool.find((l) => l.name.toLowerCase() === lower)?.name)
-						.filter((nm) => nm && !picked.includes(nm)),
-				),
-				onChange: write,
-				onInfo: (opt) => showReference(`language|${opt.label}|`),
-			}),
+				...custom.map((name) => ({ id: name, label: name, hint: "your own" })),
+			];
+
+			const entry = el("input.lang-custom__input", {
+				type: "text",
+				placeholder: "Or name your own — Thieves' Cant, Old Tolar…",
+			});
+
+			const addCustom = () => {
+				const name = entry.value.trim();
+				if (!name) return;
+				if (picked.length >= grant.total) {
+					toast(`That is ${grant.total} already. Remove one first.`);
+					return;
+				}
+				if (known.has(name.toLowerCase())) {
+					toast(`${name} is already known.`);
+					return;
+				}
+				entry.value = "";
+				write([...picked, name]);
+			};
+
+			nodes.push(section(
+				`${grant.source}: choose ${grant.total} language${grant.total === 1 ? "" : "s"}`,
+				grant.count > 0
+					? `${grant.count} still to choose.`
+					: "All chosen. Untick one to swap it.",
+				el("div", {}, [
+					choiceList({
+						options,
+						selected: picked,
+						max: grant.total,
+						// Known languages are greyed rather than hidden, so it is clear
+						// why they cannot be taken twice.
+						disabledIds: new Set(
+							[...known]
+								.map((lower) => pool.find((l) => l.name.toLowerCase() === lower)?.name)
+								.filter((nm) => nm && !picked.includes(nm)),
+						),
+						onChange: write,
+						onInfo: (opt) => showReference(`language|${opt.label}|`),
+					}),
+
+					el("div.lang-custom", {}, [
+						entry,
+						el("button.btn.btn--small", {
+							type: "button", text: "Add",
+							title: "Spend one of these choices on a language of your own",
+							onclick: addCustom,
+						}),
+					]),
+				]),
+			));
+
+			// Enter should add, since that is what a text box invites.
+			entry.addEventListener("keydown", (e) => {
+				if (e.key !== "Enter") return;
+				e.preventDefault();
+				addCustom();
+			});
+		}
+
+		if (!state.grants.length) {
+			nodes.push(el("p.muted", { text: "Nothing here grants a language choice." }));
+		}
+
+		/* --- languages added by hand --------------------------------- */
+		const byHand = char.languages ?? [];
+		const handEntry = el("input.lang-custom__input", {
+			type: "text",
+			placeholder: "Add any language — Draconic, Deep Speech, whatever your table uses",
+		});
+
+		const addByHand = () => {
+			const name = handEntry.value.trim();
+			if (!name) return;
+			if (known.has(name.toLowerCase())) { toast(`${name} is already known.`); return; }
+			handEntry.value = "";
+			session.update((c) => ({ ...c, languages: [...(c.languages ?? []), name] }));
+			build();
+		};
+		handEntry.addEventListener("keydown", (e) => {
+			if (e.key !== "Enter") return;
+			e.preventDefault();
+			addByHand();
+		});
+
+		nodes.push(section("Add a language by hand",
+			"Anything at all, whether or not it is in the books, and however many you like. These do not count against the choices above.",
+			el("div", {}, [
+				byHand.length > 0 && el("div.lang-hand-list", {}, byHand.map((name, i) =>
+					el("span.lang-chip.lang-chip--hand", {}, [
+						el("span", { text: name }),
+						el("button.lang-chip__remove", {
+							type: "button", text: "×", title: `Remove ${name}`,
+							onclick: () => {
+								session.update((c) => ({
+									...c,
+									languages: (c.languages ?? []).filter((_, j) => j !== i),
+								}));
+								build();
+							},
+						}),
+					]),
+				)),
+				el("div.lang-custom", {}, [
+					handEntry,
+					el("button.btn.btn--small", {
+						type: "button", text: "Add", onclick: addByHand,
+					}),
+				]),
+			].filter(Boolean)),
 		));
-	}
 
-	if (!state.pending.length) {
-		nodes.push(el("p.muted", { text: "Nothing left to choose." }));
-	}
+		host.replaceChildren(...nodes);
+	};
 
-	return nodes;
+	// The language list lives in reference.json, which is fetched on demand.
+	ensure("reference").then(build).catch(() => {
+		host.replaceChildren(notice("Could not load the language list.", "warn"));
+	});
+
+	return host;
 }
 
 const backgroundStep = {
@@ -967,6 +1089,146 @@ const abilitiesStep = {
 };
 
 /** Drag-free assignment: each ability gets a dropdown of the remaining values. */
+/**
+ * Suggested ability spreads, by class.
+ *
+ * The database knows each class's primary ability and its two saving throws,
+ * which is enough to guess an order, but not enough to give good advice: a
+ * Fighter's "primary" is listed as Strength AND Dexterity, and those are two
+ * different characters. So the common builds are declared here, in the same
+ * spirit as effects.js -- knowledge the source data does not carry.
+ *
+ * Each order lists the six abilities best-first, and is zipped against the array
+ * (15, 14, 13, 12, 10, 8) in that order. Classes not listed fall back to a
+ * derived order, so homebrew classes still get a sensible answer.
+ *
+ * These are starting points, not rules. Every one can be changed afterwards, and
+ * the 2024 background bonus lands on top of whatever is chosen here.
+ */
+const ARRAY_BUILDS = {
+	Barbarian: [{
+		name: "Standard",
+		order: ["str", "con", "dex", "wis", "cha", "int"],
+		why: "Strength hits, Constitution keeps Rage going and feeds Unarmored Defence.",
+	}],
+	Bard: [{
+		name: "Standard",
+		order: ["cha", "dex", "con", "wis", "int", "str"],
+		why: "Charisma is your spellcasting; Dexterity covers armour class and Initiative.",
+	}],
+	Cleric: [
+		{
+			name: "Armoured",
+			order: ["wis", "con", "str", "dex", "cha", "int"],
+			why: "Wisdom casts; heavy armour ignores Dexterity, so Strength carries the melee.",
+		},
+		{
+			name: "Light armour",
+			order: ["wis", "con", "dex", "str", "cha", "int"],
+			why: "Wisdom casts; without heavy armour Dexterity sets your armour class.",
+		},
+	],
+	Druid: [{
+		name: "Standard",
+		order: ["wis", "con", "dex", "int", "cha", "str"],
+		why: "Wisdom casts. Wild Shape replaces your physical scores, so they matter less.",
+	}],
+	Fighter: [
+		{
+			name: "Strength",
+			order: ["str", "con", "dex", "wis", "cha", "int"],
+			why: "Heavy armour and a big weapon: Strength to hit, Constitution to last.",
+		},
+		{
+			name: "Dexterity",
+			order: ["dex", "con", "str", "wis", "cha", "int"],
+			why: "Finesse weapons or a bow, with Dexterity doing attack, defence and Initiative.",
+		},
+	],
+	Monk: [{
+		name: "Standard",
+		order: ["dex", "wis", "con", "str", "cha", "int"],
+		why: "Dexterity attacks, Wisdom sets your armour class and save DC. Both matter.",
+	}],
+	Paladin: [{
+		name: "Standard",
+		order: ["str", "cha", "con", "wis", "dex", "int"],
+		why: "Strength swings, Charisma powers auras, smites and your save DC.",
+	}],
+	Ranger: [{
+		name: "Standard",
+		order: ["dex", "wis", "con", "str", "cha", "int"],
+		why: "Dexterity for bow or finesse, Wisdom for spells.",
+	}],
+	Rogue: [{
+		name: "Standard",
+		order: ["dex", "con", "wis", "cha", "int", "str"],
+		why: "Dexterity is attack, defence, Stealth and Initiative all at once.",
+	}],
+	Sorcerer: [{
+		name: "Standard",
+		order: ["cha", "con", "dex", "wis", "int", "str"],
+		why: "Charisma casts; Constitution holds concentration on your best spells.",
+	}],
+	Warlock: [{
+		name: "Standard",
+		order: ["cha", "con", "dex", "wis", "int", "str"],
+		why: "Charisma casts; Constitution keeps concentration through a fight.",
+	}],
+	Wizard: [{
+		name: "Standard",
+		order: ["int", "con", "dex", "wis", "cha", "str"],
+		why: "Intelligence casts; Constitution and Dexterity keep a fragile caster alive.",
+	}],
+	Artificer: [{
+		name: "Standard",
+		order: ["int", "con", "dex", "wis", "cha", "str"],
+		why: "Intelligence casts and powers your infusions.",
+	}],
+};
+
+/**
+ * The builds to offer for a class, falling back to one derived from the data.
+ *
+ * The fallback puts the class's primary abilities first, then Constitution
+ * (which every class wants), then its saving throw abilities, then the rest --
+ * which is a defensible order for a class nobody has written advice for.
+ */
+function arrayBuildsFor(cls) {
+	if (!cls) return [];
+	if (ARRAY_BUILDS[cls.name]) return ARRAY_BUILDS[cls.name];
+
+	const seen = new Set();
+	const order = [];
+	const push = (id) => { if (id && !seen.has(id)) { seen.add(id); order.push(id); } };
+
+	const primary = cls.primaryAbility ?? [];
+	const saves = cls.savingThrows ?? [];
+
+	if (primary.length) {
+		// A declared primary ability is the strongest signal there is.
+		for (const id of primary) push(id);
+		push("con");
+		for (const id of saves) push(id);
+	} else {
+		// Some older classes declare no primary ability at all. Their saving
+		// throws are then the best hint at what the class runs on -- leading with
+		// Constitution instead would suggest a Mystic wants CON 15, which is not
+		// advice anyone would give.
+		for (const id of saves) push(id);
+		push("con");
+	}
+	for (const a of db.rules?.abilities ?? []) push(a.id);
+
+	return [{
+		name: "Suggested",
+		order,
+		why: primary.length
+			? `Built from ${cls.name}'s primary ability and saving throws.`
+			: `${cls.name} names no primary ability, so this follows its saving throws.`,
+	}];
+}
+
 function standardArrayEditor(ctx, method) {
 	const { session } = ctx;
 	const char = session.character;
@@ -977,9 +1239,54 @@ function standardArrayEditor(ctx, method) {
 		.map((a) => char.baseAbilities?.[a.id])
 		.filter((v) => array.includes(v));
 
+	const cls = rules.primaryClass(char);
+	const builds = arrayBuildsFor(cls);
+
+	/** Drops the array onto the abilities in a build's order. */
+	const applyBuild = (build) => {
+		const next = { ...char.baseAbilities };
+		build.order.forEach((id, i) => {
+			if (i < array.length) next[id] = array[i];
+		});
+		session.update((c) => ({ ...c, baseAbilities: next }));
+		toast(`${cls?.name ?? "Suggested"} spread applied — change anything you like.`);
+		ctx.rerender();
+	};
+
+	const suggestions = builds.length > 0 && cls
+		? el("div.array-suggest", {}, [
+			el("p.array-suggest__intro", {
+				text: builds.length > 1
+					? `Two common ${cls.name} builds. Either is a starting point; nothing is locked in.`
+					: `A common ${cls.name} spread. It is a starting point; nothing is locked in.`,
+			}),
+			el("div.array-suggest__options", {}, builds.map((build) =>
+				el("button.array-suggest__btn", {
+					type: "button",
+					title: build.why,
+					onclick: () => applyBuild(build),
+				}, [
+					el("span.array-suggest__name", {
+						text: builds.length > 1 ? `${cls.name}: ${build.name}` : cls.name,
+					}),
+					// The actual numbers, so the button says what it will do.
+					el("span.array-suggest__spread", {
+						text: build.order
+							.slice(0, array.length)
+							.map((id, i) => `${(db.rules?.abilities ?? []).find((a) => a.id === id)?.short ?? id.toUpperCase()} ${array[i]}`)
+							.join("  "),
+					}),
+					el("span.array-suggest__why", { text: build.why }),
+				]),
+			)),
+		])
+		: null;
+
 	return section("Assign the standard array",
 		`Assign ${array.join(", ")} — one value per ability.`,
-		el("div.assign-grid", {}, abilities.map((a) => {
+		el("div", {}, [
+			suggestions,
+			el("div.assign-grid", {}, abilities.map((a) => {
 			const current = char.baseAbilities?.[a.id];
 			// Values still free, plus whatever this ability already holds.
 			const remaining = [...array];
@@ -1006,7 +1313,8 @@ function standardArrayEditor(ctx, method) {
 					),
 				]),
 			);
-		})),
+			})),
+		].filter(Boolean)),
 	);
 }
 
@@ -1367,9 +1675,34 @@ const equipmentStep = {
 			));
 		}
 
-		// Current inventory
+		// Current inventory, with the purse at the top of it -- money is the first
+		// thing you check when shopping, and it was previously below everything.
 		nodes.push(section("Your pack",
 			`${(char.equipment ?? []).length} items · ${rules.totalWeight(char).toFixed(1)} lb of ${rules.carryingCapacity(char).capacity} lb capacity`,
+			el("div", {}, [
+				el("div.purse", {}, [
+					el("div.purse__coins", {}, (db.rules?.currencies ?? []).map((cur) =>
+						el("label.purse__coin", {}, [
+							el("span.purse__abbr", { text: cur.id.toUpperCase(), title: cur.name }),
+							el("input.purse__input", {
+								type: "number", min: 0,
+								value: char.currency?.[cur.id] ?? 0,
+								oninput: (e) => {
+									session.update((c) => ({
+										...c,
+										currency: { ...c.currency, [cur.id]: Number(e.target.value) || 0 },
+									}));
+								},
+								onchange: () => ctx.rerender(),
+							}),
+						]),
+					)),
+					el("span.purse__total", {
+						text: `= ${formatCoin(purseCp(char.currency ?? {}) / 100)}`,
+						title: "Everything you are carrying, in gold",
+					}),
+				]),
+
 			el("div.inventory", {}, [
 				...(char.equipment ?? []).map((entry, i) =>
 					el("div.inventory__row", {}, [
@@ -1463,9 +1796,12 @@ const equipmentStep = {
 				),
 				!(char.equipment ?? []).length && el("p.muted", { text: "Nothing yet. Pick a pack above or add items below." }),
 			]),
+			]),
 		));
 
-		nodes.push(section("Add an item", null, itemSearch(ctx)));
+		nodes.push(section("Add an item",
+			"Browse by category, or search. Magic items have their own search below.",
+			itemCatalogue(ctx)));
 		nodes.push(section("Magic items and full item list",
 			"Searches everything, magic and mundane, across both editions. Attuned items are capped at three.",
 			magicItemSearch(ctx)));
@@ -1473,23 +1809,6 @@ const equipmentStep = {
 		nodes.push(section("Items your DM invented",
 			"Anything made here belongs to this character, and behaves like a printed item: it can be equipped, attacked with, sold, and its uses are tracked with your class features.",
 			customItemList(session, () => ctx.rerender())));
-
-		nodes.push(section("Money", null,
-			el("div.currency-row", {}, (db.rules?.currencies ?? []).map((cur) =>
-				field(cur.name,
-					el("input.currency-input", {
-						type: "number", min: 0,
-						value: char.currency?.[cur.id] ?? 0,
-						oninput: (e) => {
-							session.update((c) => ({
-								...c,
-								currency: { ...c.currency, [cur.id]: Number(e.target.value) || 0 },
-							}));
-						},
-					}),
-				),
-			)),
-		));
 
 		return nodes;
 	},
@@ -1545,56 +1864,164 @@ function gripControl(ctx, entry, index) {
 }
 
 /** Type-ahead over the equipment list. */
-function itemSearch(ctx) {
+/**
+ * The mundane item catalogue.
+ *
+ * This replaced a bare search box, which only worked if you already knew the
+ * name of the thing you wanted -- no help at all when the question is "what
+ * gear is there?". Items are grouped into the categories a player thinks in,
+ * every group says how many it holds, and the search narrows within whatever is
+ * showing.
+ *
+ * Magic items are deliberately absent: they have their own search below, and
+ * six thousand of them would bury the rope and the tinderbox.
+ */
+function itemCatalogue(ctx) {
 	const { session } = ctx;
-	const char = session.character;
-	const results = el("div.search-results");
-	const input = el("input.search-input", {
-		type: "search",
-		placeholder: "Search weapons, armour, gear…",
-		oninput: debounce((e) => run(e.target.value), 200),
-	});
 
-	const run = (query) => {
-		const q = query.trim().toLowerCase();
-		if (q.length < 2) { results.replaceChildren(); return; }
-
-		const pool = filterEntries(db.equipment, editionOpts(char));
-		const hits = pool.filter((i) => i.name.toLowerCase().includes(q)).slice(0, 25);
-
-		results.replaceChildren(...hits.map((item) =>
-			el("button.search-hit", {
-				type: "button",
-				onclick: () => {
-					session.update((c) => ({
-						...c,
-						equipment: [...(c.equipment ?? []), {
-							itemId: item.id,
-							name: item.name,
-							quantity: 1,
-							equipped: false,
-							source: "manual",
-						}],
-					}));
-					toast(`Added ${item.name}`);
-					ctx.rerender();
-				},
-			}, [
-				el("span.search-hit__name", { text: item.name }),
-				el("span.search-hit__meta", {
-					text: [
-						item.damage ? `${item.damage} ${item.damageType ?? ""}`.trim() : null,
-						item.ac ? `AC ${item.ac}` : null,
-						item.costGp != null ? gp(item.costGp) : null,
-						item.weight ? `${item.weight} lb` : null,
-					].filter(Boolean).join(" · "),
-				}),
-			]),
-		));
-		if (!hits.length) results.replaceChildren(el("p.muted", { text: "No matches." }));
+	// Order matters: the things a character buys most often come first.
+	const CATEGORY_ORDER = [
+		"weapon", "armor", "shield", "gear", "tool", "focus item",
+		"ammunition", "potion", "treasure", "transport", "other",
+	];
+	const LABELS = {
+		weapon: "Weapons", armor: "Armour", shield: "Shields", gear: "Adventuring gear",
+		tool: "Tools", "focus item": "Focuses", ammunition: "Ammunition",
+		potion: "Potions", treasure: "Treasure", transport: "Mounts & vehicles",
+		scroll: "Scrolls", other: "Other",
 	};
 
-	return el("div", {}, [input, results]);
+	// Adding an item rerenders the whole step, which rebuilds this function. Its
+	// view state therefore lives outside it, or every purchase would bounce you
+	// back to the default category and clear what you had typed.
+	const view = itemCatalogue.view ??= { category: "gear", query: "", limit: 60 };
+
+	const host = el("div.catalogue");
+
+	const add = (item) => {
+		session.update((c) => ({
+			...c,
+			equipment: [...(c.equipment ?? []), {
+				itemId: item.id,
+				name: item.name,
+				quantity: 1,
+				equipped: false,
+				source: "manual",
+			}],
+		}));
+		toast(`Added ${item.name}`);
+		ctx.rerender();
+	};
+
+	const build = () => {
+		const char = session.character;
+		const pool = filterEntries(db.equipment, editionOpts(char))
+			// A group entry ("Holy Symbol") is a category, not a thing you carry.
+			.filter((i) => !i.isGroup);
+
+		const counts = new Map();
+		for (const item of pool) {
+			const k = itemKind(item);
+			counts.set(k, (counts.get(k) ?? 0) + 1);
+		}
+		const categories = CATEGORY_ORDER.filter((k) => counts.has(k));
+
+		const q = view.query.trim().toLowerCase();
+		const matches = pool
+			.filter((i) => (view.category === "all" ? true : itemKind(i) === view.category))
+			.filter((i) => !q || i.name.toLowerCase().includes(q))
+			.sort((a, b) => a.name.localeCompare(b.name));
+
+		const shown = matches.slice(0, view.limit);
+		// What is already in the pack, so a second rope is a deliberate choice.
+		const carried = new Map();
+		for (const e of char.equipment ?? []) {
+			if (e.itemId) carried.set(e.itemId, (carried.get(e.itemId) ?? 0) + (e.quantity ?? 1));
+		}
+
+		host.replaceChildren(...[
+			el("div.catalogue__cats", {}, [
+				el("button.catalogue__cat", {
+					type: "button",
+					class: view.category === "all" ? "is-on" : "",
+					onclick: () => { view.category = "all"; view.limit = 60; build(); },
+				}, [
+					el("span", { text: "Everything" }),
+					el("span.catalogue__count", { text: pool.length }),
+				]),
+				...categories.map((k) =>
+					el("button.catalogue__cat", {
+						type: "button",
+						class: view.category === k ? "is-on" : "",
+						onclick: () => { view.category = k; view.limit = 60; build(); },
+					}, [
+						el("span", { text: LABELS[k] ?? k }),
+						el("span.catalogue__count", { text: counts.get(k) }),
+					]),
+				),
+			]),
+
+			el("input.search-input", {
+				type: "search",
+				value: view.query,
+				placeholder: `Search ${view.category === "all" ? "everything" : (LABELS[view.category] ?? view.category).toLowerCase()}…`,
+				oninput: debounce((e) => { view.query = e.target.value; view.limit = 60; build(); }, 180),
+			}),
+
+			el("p.catalogue__summary", {
+				text: matches.length > shown.length
+					? `${matches.length} items, showing ${shown.length}`
+					: `${matches.length} item${matches.length === 1 ? "" : "s"}`,
+			}),
+
+			shown.length
+				? el("div.catalogue__grid", {}, shown.map((item) => {
+					const have = carried.get(item.id) ?? 0;
+					return el("div.catalogue__item", { class: have ? "is-carried" : "" }, [
+						el("button.catalogue__add", {
+							type: "button",
+							title: `Add ${item.name} to your pack, free`,
+							onclick: () => add(item),
+						}, [
+							el("span.catalogue__name", {}, [
+								el("span", { text: item.name }),
+								have > 0 && el("span.catalogue__have", { text: `carrying ${have}` }),
+							].filter(Boolean)),
+							el("span.catalogue__meta", {
+								text: [
+									item.damage ? `${item.damage} ${item.damageType ?? ""}`.trim() : null,
+									item.ac ? `AC ${item.ac}` : null,
+									item.costGp != null ? gp(item.costGp) : null,
+									item.weight ? `${item.weight} lb` : null,
+								].filter(Boolean).join(" · "),
+							}),
+						]),
+						// Buying is a separate action from adding: during creation you
+						// are usually just noting down kit, and only sometimes shopping.
+						item.costGp != null && el("button.catalogue__buy", {
+							type: "button",
+							text: "buy",
+							title: `Pay for ${item.name} out of your coin`,
+							onclick: () => buyDialog(session, item, () => ctx.rerender()),
+						}),
+						// The name opens the full entry, as it does everywhere else.
+						infoButton(() => showReference(`item|${item.name}|${item.source ?? ""}`), item.name),
+					].filter(Boolean));
+				}))
+				: el("p.muted", { text: "Nothing here matches." }),
+
+			matches.length > shown.length && el("div.btn-row", {}, [
+				el("button.btn.btn--small", {
+					type: "button",
+					text: `Show ${Math.min(60, matches.length - shown.length)} more`,
+					onclick: () => { view.limit += 60; build(); },
+				}),
+			]),
+		].filter(Boolean));
+	};
+
+	build();
+	return host;
 }
 
 /**

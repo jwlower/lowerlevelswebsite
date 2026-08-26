@@ -1742,3 +1742,124 @@ div.timeline__row {
 	font-family: var(--sans); font-size: 0.76rem; cursor: pointer;
 }
 .variant-target:hover { border-color: var(--blue); color: var(--blue); }
+
+/* ---- suggested ability spreads ----------------------------------- */
+.array-suggest { margin-bottom: 14px; }
+.array-suggest__intro { margin: 0 0 8px; font-size: 0.82rem; color: var(--ink-dim); }
+.array-suggest__options { display: flex; gap: 8px; flex-wrap: wrap; }
+.array-suggest__btn {
+	flex: 1; min-width: 220px;
+	display: flex; flex-direction: column; gap: 3px;
+	padding: 9px 12px; text-align: left;
+	background: var(--panel-2); color: var(--ink);
+	border: 1px solid var(--line); border-radius: var(--radius);
+	font-family: var(--sans); cursor: pointer;
+}
+.array-suggest__btn:hover { border-color: var(--blue); }
+.array-suggest__btn:hover .array-suggest__name { color: var(--blue); }
+.array-suggest__name { font-size: 0.88rem; font-weight: 700; }
+.array-suggest__spread {
+	font-size: 0.76rem; color: var(--yellow); font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+.array-suggest__why { font-size: 0.72rem; color: var(--ink-dim); line-height: 1.4; }
+
+/* ---- adding a language by hand ----------------------------------- */
+.lang-custom { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+.creator input.lang-custom__input {
+	flex: 1; min-width: 0; padding: 6px 8px; font-size: 0.85rem;
+}
+.lang-hand-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.lang-chip--hand { border-color: var(--blue); }
+.lang-chip__remove {
+	padding: 0 2px; background: none; border: none;
+	color: var(--ink-dim); font-size: 0.9rem; line-height: 1; cursor: pointer;
+}
+.lang-chip__remove:hover { color: var(--red); }
+
+/* ---- the item catalogue ------------------------------------------ */
+.catalogue { display: flex; flex-direction: column; gap: 10px; }
+.catalogue__cats { display: flex; flex-wrap: wrap; gap: 5px; }
+.catalogue__cat {
+	display: inline-flex; align-items: baseline; gap: 6px;
+	padding: 4px 10px; border-radius: 999px;
+	background: var(--panel-2); color: var(--ink-dim);
+	border: 1px solid var(--line);
+	font-family: var(--sans); font-size: 0.78rem; cursor: pointer;
+}
+.catalogue__cat:hover { border-color: var(--blue); color: var(--blue); }
+.catalogue__cat.is-on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.catalogue__count { font-size: 0.65rem; opacity: 0.75; font-variant-numeric: tabular-nums; }
+
+.catalogue__summary { margin: 0; font-size: 0.75rem; color: var(--ink-dim); }
+.catalogue__grid {
+	display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+	gap: 5px;
+}
+.catalogue__item {
+	display: flex; align-items: stretch; gap: 4px;
+	border: 1px solid var(--line); border-radius: var(--radius);
+	background: var(--panel-2);
+}
+.catalogue__item:hover { border-color: var(--blue); }
+.catalogue__item.is-carried { border-color: var(--green); }
+.catalogue__add {
+	flex: 1; min-width: 0;
+	display: flex; flex-direction: column; gap: 2px;
+	padding: 7px 9px; text-align: left;
+	background: none; border: none; color: var(--ink);
+	font-family: var(--sans); cursor: pointer;
+}
+.catalogue__name {
+	display: flex; align-items: baseline; gap: 6px;
+	font-size: 0.85rem; font-weight: 700;
+}
+.catalogue__have {
+	padding: 0 5px; border-radius: 999px;
+	background: rgba(61, 220, 132, 0.15); border: 1px solid var(--green);
+	color: var(--green); font-size: 0.58rem; font-weight: 700; white-space: nowrap;
+}
+.catalogue__meta {
+	font-size: 0.68rem; color: var(--ink-dim);
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.catalogue__item .info-btn { align-self: center; margin-right: 6px; }
+
+/* ---- the purse, at the top of the pack --------------------------- */
+.purse {
+	display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+	margin-bottom: 12px; padding: 8px 10px;
+	background: var(--panel-2); border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.purse__coins { display: flex; gap: 6px; flex-wrap: wrap; }
+.purse__coin { display: flex; align-items: center; gap: 4px; }
+.purse__abbr {
+	font-size: 0.6rem; letter-spacing: 0.06em; font-weight: 700;
+	color: var(--ink-dim); text-transform: uppercase;
+}
+.creator input.purse__input {
+	width: 4.2em; padding: 3px 5px; text-align: center;
+	font-size: 0.85rem; font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	-moz-appearance: textfield;
+}
+.creator input.purse__input::-webkit-outer-spin-button,
+.creator input.purse__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.purse__total {
+	margin-left: auto; font-size: 0.8rem; font-weight: 700;
+	color: var(--yellow); white-space: nowrap;
+}
+
+/* ---- buying ------------------------------------------------------ */
+.catalogue__buy {
+	align-self: center; padding: 3px 9px; margin-right: 4px;
+	background: var(--panel); color: var(--ink-dim);
+	border: 1px solid var(--line); border-radius: var(--radius);
+	font-family: var(--sans); font-size: 0.68rem; cursor: pointer;
+	white-space: nowrap;
+}
+.catalogue__buy:hover { border-color: var(--yellow); color: var(--yellow); }
+.buy-dialog__purse { margin: 10px 0; font-size: 0.9rem; }
+.buy-dialog__purse strong { color: var(--yellow); }
+.buy-dialog__short { color: var(--red); font-weight: 700; }

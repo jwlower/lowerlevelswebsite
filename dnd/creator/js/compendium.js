@@ -150,7 +150,7 @@ function castingTag(time) {
 }
 
 /** Broad buckets over the many specific item types, since "Weapon" is what people ask for. */
-function itemKind(item) {
+export function itemKind(item) {
 	// A template has no type of its own; it is whatever it attaches to.
 	if (item.isTemplate) return item.appliesTo?.length ? item.appliesTo : "item";
 	const t = item.typeName ?? "";
@@ -159,11 +159,16 @@ function itemKind(item) {
 	if (item.type === "S") return "shield";
 	if (/Potion/.test(t)) return "potion";
 	if (/Scroll/.test(t)) return "scroll";
-	if (/Ring|Rod|Wand|Staff/.test(t)) return "focus item";
+	// Ammunition and focuses are their own errand -- someone buying arrows or a
+	// holy symbol should not have to dig through two hundred pieces of gear --
+	// so they are checked before the general "Adventuring Gear" bucket swallows
+	// them.
+	if (/Ammunition/.test(t)) return "ammunition";
+	if (/Spellcasting Focus|Ring|Rod|Wand|Staff/.test(t)) return "focus item";
 	if (/Tools|Instrument|Gaming Set|Tool/.test(t)) return "tool";
 	if (/Treasure|Trade/.test(t)) return "treasure";
 	if (/Vehicle|Mount|Tack/.test(t)) return "transport";
-	if (/Gear|Ammunition|Food|Explosive|Other/.test(t)) return "gear";
+	if (/Gear|Food|Explosive|Other/.test(t)) return "gear";
 	return "other";
 }
 

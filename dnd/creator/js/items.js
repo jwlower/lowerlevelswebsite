@@ -162,7 +162,8 @@ export function sellDialog(session, index, onDone) {
 					type: "button",
 					text: count === owned ? "Sell all of them" : `Sell ${count}`,
 					onclick: () => {
-						session.update((c) => applySale(c, index, count, takeGp));
+						// The note above promises the rate is remembered, so save it.
+						session.update((c) => ({ ...applySale(c, index, count, takeGp), sellRate: rate }));
 						closeAllModals();
 						toast(unit ? `Sold for ${formatCoin(takeGp)}.` : "Removed from your pack.");
 						onDone?.();
@@ -201,7 +202,7 @@ function applySale(char, index, count, takeGp) {
 	purse.sp = (Number(purse.sp) || 0) + sp;
 	purse.cp = (Number(purse.cp) || 0) + cp;
 
-	return { ...char, equipment, currency: purse, sellRate: char.sellRate };
+	return { ...char, equipment, currency: purse };
 }
 
 /** "2 gp 5 sp", skipping the denominations that are zero. */
@@ -216,6 +217,199 @@ export function formatCoin(gpAmount) {
 	if (sp) parts.push(`${sp} sp`);
 	if (cp) parts.push(`${cp} cp`);
 	return parts.join(" ");
+}
+
+/* ------------------------------------------------------------------ *
+ * Money
+ * ------------------------------------------------------------------ */
+
+const COIN_CP = { cp: 1, sp: 10, ep: 50, gp: 100, pp: 1000 };
+// Smallest first: that is the order coins are spent in.
+const ASCENDING = ["cp", "sp", "ep", "gp", "pp"];
+
+/** What breaking one coin yields, as [denomination, count]. */
+const BREAKS_INTO = { pp: ["gp", 10], gp: ["sp", 10], ep: ["sp", 5], sp: ["cp", 10] };
+
+/** Everything in the purse, in copper. */
+export const purseCp = (purse) =>
+	ASCENDING.reduce((sum, d) => sum + (Number(purse?.[d]) || 0) * COIN_CP[d], 0);
+
+/**
+ * Pays a bill out of a purse, or returns null if it cannot be met.
+ *
+ * The obvious approach -- total everything into copper, subtract, then re-express
+ * the remainder in the largest coins -- quietly turns ten platinum into a hundred
+ * gold, and players notice. So this pays with exact coins from the smallest
+ * denomination upward and only breaks a bigger coin when nothing smaller will
+ * cover what is left, which is how paying actually works.
+ */
+export function spendFromPurse(purse, costCp) {
+	const next = {};
+	for (const d of ASCENDING) next[d] = Number(purse?.[d]) || 0;
+	if (purseCp(next) < costCp) return null;
+
+	let owed = costCp;
+	let guard = 0;
+	// Breaking a coin creates new change to pay with, so this loops.
+	while (owed > 0) {
+		if (++guard > 200) return null;
+
+		for (const d of ASCENDING) {
+			if (owed <= 0) break;
+			const use = Math.min(next[d], Math.floor(owed / COIN_CP[d]));
+			if (use > 0) { next[d] -= use; owed -= use * COIN_CP[d]; }
+		}
+		if (owed <= 0) break;
+
+		// What remains is smaller than any coin held: break the smallest that covers it.
+		const toBreak = ASCENDING.find((d) => next[d] > 0 && COIN_CP[d] > owed);
+		if (!toBreak) return null;
+		const [into, count] = BREAKS_INTO[toBreak];
+		next[toBreak] -= 1;
+		next[into] += count;
+	}
+	return next;
+}
+
+/* ------------------------------------------------------------------ *
+ * Buying
+ * ------------------------------------------------------------------ */
+
+// What a shop might charge, as a percentage of the listed price.
+const BUY_PRESETS = [
+	{ rate: 50, label: "50%", why: "A bargain, or a friendly contact" },
+	{ rate: 100, label: "List", why: "The price printed in the book" },
+	{ rate: 150, label: "150%", why: "Remote village, or scarce goods" },
+	{ rate: 200, label: "200%", why: "Desperate, or a seller who knows it" },
+];
+
+/**
+ * The buy dialog: quantity, a rate, and the coins to pay for it.
+ *
+ * Nothing is bought that cannot be paid for, and the shortfall is named rather
+ * than the button just being dead. "Add without paying" is always available,
+ * because a DM handing something over is not a transaction.
+ */
+export function buyDialog(session, item, onDone) {
+	let count = 1;
+	// Unlike selling, this deliberately does NOT remember the last rate. A sell
+	// rate is a table convention ("we sell at half"); a markup is a one-off
+	// haggle, and carrying 200% silently into the next purchase would overcharge
+	// without saying so.
+	let rate = 100;
+
+	const unit = Number(item?.costGp ?? 0);
+	const body = el("div.sell-dialog");
+
+	const build = () => {
+		const char = session.character;
+		const purse = char.currency ?? {};
+		const have = purseCp(purse);
+		const costCp = Math.round(unit * 100 * count * (rate / 100));
+		const afford = have >= costCp;
+
+		body.replaceChildren(...[
+			el("p", {}, [
+				el("strong", { text: item.name }),
+				el("span.muted", {
+					text: unit
+						? ` — listed at ${unit} gp each`
+						: " — no listed price, so there is nothing to charge",
+				}),
+			]),
+
+			el("p.buy-dialog__purse", {}, [
+				el("span.muted", { text: "You are carrying " }),
+				el("strong", { text: formatCoin(have / 100) }),
+			]),
+
+			unit > 0 && el("div.sell-dialog__grid", {}, [
+				field("How many",
+					el("input.sell-dialog__input", {
+						type: "number", min: 1, value: count,
+						oninput: (e) => { count = Math.max(1, Number(e.target.value) || 1); build(); },
+					}),
+				),
+				field("Rate",
+					el("div.sell-dialog__rate", {}, [
+						el("input.sell-dialog__input", {
+							type: "number", min: 0, value: rate,
+							oninput: (e) => { rate = Math.max(0, Number(e.target.value) || 0); build(); },
+						}),
+						el("span", { text: "%" }),
+					]),
+					"Of the listed price",
+				),
+			]),
+
+			unit > 0 && el("div.btn-row.sell-dialog__presets", {}, BUY_PRESETS.map((preset) =>
+				el("button.toggle-btn", {
+					type: "button",
+					class: rate === preset.rate ? "is-active" : "",
+					text: preset.label,
+					title: preset.why,
+					onclick: () => { rate = preset.rate; build(); },
+				}),
+			)),
+
+			unit > 0
+				? el("p.sell-dialog__total", {}, [
+					el("span", { text: "Total " }),
+					el("strong", { text: formatCoin(costCp / 100) }),
+					el("span.muted", { text: ` (${count} x ${unit} gp at ${rate}%)` }),
+					!afford && el("span.buy-dialog__short", {
+						text: ` — short by ${formatCoin((costCp - have) / 100)}`,
+					}),
+				].filter(Boolean))
+				: notice("This item has no listed price. Add it, then adjust your coin by hand if money changed hands.", "info"),
+
+			el("div.btn-row", {}, [
+				unit > 0 && el("button.btn.btn--primary", {
+					type: "button",
+					text: afford ? `Buy for ${formatCoin(costCp / 100)}` : "Not enough coin",
+					disabled: !afford,
+					onclick: () => {
+						session.update((c) => {
+							const paid = spendFromPurse(c.currency ?? {}, costCp);
+							if (!paid) return c;
+							return {
+								...c,
+								currency: paid,
+								equipment: [...(c.equipment ?? []), {
+									itemId: item.id, name: item.name, quantity: count,
+									equipped: false, source: "bought",
+								}],
+							};
+						});
+						closeAllModals();
+						toast(`Bought ${count > 1 ? `${count} x ` : ""}${item.name} for ${formatCoin(costCp / 100)}.`);
+						onDone?.();
+					},
+				}),
+				// A DM handing something over is not a purchase.
+				el("button.btn", {
+					type: "button",
+					text: "Add without paying",
+					title: "Put it in your pack and leave your coin alone",
+					onclick: () => {
+						session.update((c) => ({
+							...c,
+							equipment: [...(c.equipment ?? []), {
+								itemId: item.id, name: item.name, quantity: count,
+								equipped: false, source: "manual",
+							}],
+						}));
+						closeAllModals();
+						toast(`Added ${count > 1 ? `${count} x ` : ""}${item.name}.`);
+						onDone?.();
+					},
+				}),
+			].filter(Boolean)),
+		].filter(Boolean));
+	};
+
+	build();
+	modal(`Buy ${item.name}`, body);
 }
 
 /* ------------------------------------------------------------------ *

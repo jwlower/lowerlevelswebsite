@@ -1707,6 +1707,10 @@ export function featureResources(char) {
 export function languages(char) {
 	const known = [];
 	const pending = [];
+	// Every grant, finished or not. The UI needs the finished ones too: a picker
+	// that disappears the moment you have chosen two leaves no way to change your
+	// mind about the first one.
+	const grants = [];
 	const seen = new Set();
 
 	const add = (name, source) => {
@@ -1728,7 +1732,9 @@ export function languages(char) {
 		if (!wanted) return;
 		for (const name of picked ?? []) add(name, sourceName);
 		const short = wanted - (picked ?? []).length;
-		if (short > 0) pending.push({ source: sourceName, bucket, count: short, total: wanted });
+		const entry = { source: sourceName, bucket, count: short, total: wanted };
+		grants.push(entry);
+		if (short > 0) pending.push(entry);
 	};
 
 	// The 2024 origin grant. Common is automatic; the other two are chosen.
@@ -1762,7 +1768,7 @@ export function languages(char) {
 	// Anything added by hand on the sheet.
 	for (const name of char.languages ?? []) add(name, "Added by hand");
 
-	return { known, pending };
+	return { known, pending, grants };
 }
 
 /** The flat list, for the sheet and for the proficiencies block. */
