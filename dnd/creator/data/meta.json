@@ -1,0 +1,85 @@
+{
+  "generatedFrom": "5etools",
+  "tier": "full",
+  "counts": {
+    "species.json": 160,
+    "classes.json": 30,
+    "backgrounds.json": 161,
+    "feats.json": 276,
+    "optional-features.json": 213,
+    "equipment.json": 1137,
+    "magic-items.json": 5396,
+    "magic-variants.json": 214,
+    "spells.json": 936,
+    "creatures.json": 223,
+    "reference.json": 725
+  },
+  "editions": {
+    "species": {
+      "2014": 134,
+      "2024": 26
+    },
+    "classes": {
+      "2014": 17,
+      "2024": 13
+    },
+    "backgrounds": {
+      "2014": 99,
+      "2024": 62
+    },
+    "feats": {
+      "2014": 101,
+      "2024": 175
+    },
+    "spells": {
+      "2014": 523,
+      "2024": 413
+    }
+  },
+  "sources": [
+    "AAG",
+    "ABH",
+    "AI",
+    "AWM",
+    "BGDIA",
+    "BGG",
+    "BMT",
+    "DMG",
+    "DSotDQ",
+    "EEPC",
+    "EFA",
+    "EGW",
+    "ERLW",
+    "FRHoF",
+    "FTD",
+    "GGR",
+    "GoS",
+    "LFL",
+    "LR",
+    "MOT",
+    "MPMM",
+    "MTF",
+    "OGA",
+    "PHB",
+    "PSA",
+    "PSD",
+    "PSI",
+    "PSK",
+    "PSX",
+    "PSZ",
+    "RHW",
+    "SCAG",
+    "SCC",
+    "SatO",
+    "TCE",
+    "TTP",
+    "ToA",
+    "UATheMysticClass",
+    "VGM",
+    "VRGR",
+    "WBtW",
+    "XGE",
+    "XPHB"
+  ],
+  "attribution": "Game rules content is the property of Wizards of the Coast. SRD material is used under CC BY 4.0. This build is generated locally from a 5etools data directory."
+}

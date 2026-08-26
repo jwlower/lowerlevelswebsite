@@ -617,121 +617,123 @@
 .line-list__value { font-weight: 700; color: var(--yellow); min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---- hit points -------------------------------------------------- *
-   One readout, steppers either side, temp HP and hit dice underneath. The
-   current total is an input so a ruling at the table can override it. */
+   Four rows, each using the full width of the box: caption and adjuster,
+   then the numbers, then the bar, then hit dice and the rests. The earlier
+   version stacked five centred rows, which left a column of empty space
+   down both sides and made the block twice as tall as its content. */
 .hp-block {
-	margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px;
-	text-align: center;
+	display: flex; flex-direction: column; gap: 7px;
+	margin-top: 12px; padding-top: 10px;
+	border-top: 1px solid var(--line);
 }
-.hp-extra { justify-content: center !important; }
 
-.hp-readout { text-align: center; }
-.hp-readout__label {
-	display: block; margin-bottom: 2px;
-	font-size: 0.82rem; letter-spacing: 0.08em;
-	color: var(--blue); text-transform: uppercase; font-weight: 700;
-}
-.hp-readout__row {
-	display: flex; align-items: baseline; justify-content: center; gap: 4px;
-}
-.hp-readout__current {
-	width: 2.4em; padding: 0; border: none; background: none;
-	color: var(--yellow); font-family: var(--sans);
-	font-size: 2.9rem; font-weight: 700; line-height: 1.05;
-	text-align: right; font-variant-numeric: tabular-nums;
-	/* The spinner arrows would crowd a number this large. */
-	-moz-appearance: textfield;
-}
-.hp-readout__current::-webkit-outer-spin-button,
-.hp-readout__current::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.hp-readout__current:focus { outline: 1px solid var(--blue); border-radius: var(--radius); }
-.hp-readout__current.is-hurt { color: var(--yellow); }
-.hp-readout__current.is-down { color: var(--red); }
-.hp-readout__slash { color: var(--ink-dim); font-size: 1.8rem; font-weight: 300; }
-.hp-readout__max {
-	min-width: 2.2em; padding: 0 2px; background: none; border: none;
-	border-bottom: 1px dotted var(--ink-dim);
-	color: var(--ink); font-family: var(--sans);
-	font-size: 2.1rem; font-weight: 700; line-height: 1.05;
-	font-variant-numeric: tabular-nums; cursor: pointer;
-}
-.hp-readout__max:hover { color: var(--blue); border-bottom-color: var(--blue); }
-/* Only the printed sheet uses the plain span. */
-.hp-readout__max-print { display: none; }
+.hp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hp-row--numbers { align-items: flex-end; }
 
-/* −[ n ]+ : the amount in the middle, the direction either side. */
-.hp-adjust {
-	display: flex; align-items: center; justify-content: center;
-	gap: 3px; margin-top: 8px;
+.hp-label {
+	font-size: 0.68rem; letter-spacing: 0.1em; font-weight: 700;
+	color: var(--blue); text-transform: uppercase; white-space: nowrap;
 }
+
+/* −[ n ]+ , sized as the nudge it is rather than as the main control. */
+.hp-adjust { display: flex; align-items: center; gap: 3px; }
 .hp-adjust__btn {
-	width: 22px; height: 22px; padding: 0;
-	background: var(--panel-2); color: var(--ink);
+	width: 21px; height: 21px; padding: 0;
+	display: flex; align-items: center; justify-content: center;
+	background: var(--panel-2); color: var(--ink-dim);
 	border: 1px solid var(--line); border-radius: var(--radius);
-	font-family: var(--sans); font-size: 0.9rem; font-weight: 700;
+	font-family: var(--sans); font-size: 0.95rem; font-weight: 700;
 	line-height: 1; cursor: pointer;
 }
 .hp-adjust__btn:hover { border-color: var(--blue); color: var(--blue); }
-.hp-adjust__amount {
-	width: 2.6em; padding: 2px 2px; text-align: center;
+.creator input.hp-adjust__amount {
+	width: 2.5em; padding: 2px 0; text-align: center;
 	background: var(--panel-2); color: var(--ink);
 	border: 1px solid var(--line); border-radius: var(--radius);
-	font-family: var(--sans); font-size: 0.8rem; font-weight: 700;
+	font-family: var(--sans); font-size: 0.78rem; font-weight: 700;
 	font-variant-numeric: tabular-nums;
 	-moz-appearance: textfield;
 }
-.hp-adjust__amount::-webkit-outer-spin-button,
-.hp-adjust__amount::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.hp-adjust__amount:focus { outline: 1px solid var(--blue); }
+.creator input.hp-adjust__amount::-webkit-outer-spin-button,
+.creator input.hp-adjust__amount::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.creator input.hp-adjust__amount:focus { outline: 1px solid var(--blue); }
 
-.rest-buttons { display: flex; gap: 8px; margin-top: 10px; }
-.rest-buttons .btn { flex: 1; }
-
-.hp-max-dialog__field {
-	display: flex; align-items: center; justify-content: space-between;
-	gap: 10px; margin: 14px 0 6px;
+/* The big number. Two digits is the normal case, so the field is sized for
+   that and sits hard against the slash. */
+.hp-readout { display: flex; align-items: baseline; gap: 3px; min-width: 0; }
+.creator input.hp-readout__current {
+	/* Width comes from the markup, matched to the digit count. */
+	min-width: 2ch; padding: 0; border: none; background: none;
+	color: var(--yellow); font-family: var(--sans);
+	font-size: 2.5rem; font-weight: 700; line-height: 1;
+	text-align: center; font-variant-numeric: tabular-nums;
+	-moz-appearance: textfield;
 }
-.hp-max-dialog__field input {
-	width: 5em; padding: 4px 6px; text-align: center;
-	background: var(--panel-2); color: var(--ink);
+.creator input.hp-readout__current::-webkit-outer-spin-button,
+.creator input.hp-readout__current::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.creator input.hp-readout__current:focus { outline: 1px solid var(--blue); border-radius: var(--radius); }
+.creator input.hp-readout__current.is-hurt { color: var(--yellow); }
+.creator input.hp-readout__current.is-down { color: var(--red); }
+.hp-readout__slash { color: var(--line); font-size: 1.6rem; font-weight: 300; }
+.hp-readout__max {
+	padding: 0; background: none; border: none;
+	color: var(--ink-dim); font-family: var(--sans);
+	font-size: 1.5rem; font-weight: 700; line-height: 1;
+	font-variant-numeric: tabular-nums; cursor: pointer;
+	border-bottom: 1px dotted transparent;
+}
+.hp-readout__max:hover { color: var(--blue); border-bottom-color: var(--blue); }
+.hp-readout__max-print { display: none; }
+
+/* Temporary hit points: a small boxed stat, quiet at zero and lit when it
+   matters, so it never competes with the main total. */
+.hp-temp {
+	display: flex; align-items: baseline; gap: 5px;
+	padding: 2px 7px;
 	border: 1px solid var(--line); border-radius: var(--radius);
-	font-family: var(--sans); font-size: 0.95rem;
+	background: var(--panel-2);
 }
+.hp-temp__label {
+	font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase;
+	font-weight: 700; color: var(--ink-dim);
+}
+.creator input.hp-temp__input {
+	width: 1.9em; padding: 0; border: none; background: none;
+	color: var(--ink-dim); font-family: var(--sans);
+	font-size: 1.05rem; font-weight: 700; text-align: right;
+	font-variant-numeric: tabular-nums;
+	-moz-appearance: textfield;
+}
+.creator input.hp-temp__input::-webkit-outer-spin-button,
+.creator input.hp-temp__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.hp-temp.is-on { border-color: var(--blue); background: rgba(43, 127, 255, 0.1); }
+.hp-temp.is-on .hp-temp__label { color: var(--blue); }
+.creator .hp-temp.is-on input.hp-temp__input { color: var(--blue); }
 
 .hp-bar {
-	height: 6px; margin-top: 4px; border-radius: 3px;
+	height: 5px; border-radius: 3px;
 	background: var(--panel-2); border: 1px solid var(--line); overflow: hidden;
 }
 .hp-bar__fill { height: 100%; background: var(--green); transition: width 120ms linear; }
 .hp-bar__fill.is-hurt { background: var(--yellow); }
 .hp-bar__fill.is-down { background: var(--red); }
 
-.hp-extra {
-	display: flex; align-items: center; justify-content: space-between;
-	gap: 10px; margin-top: 8px; flex-wrap: wrap;
+.hp-dice { display: flex; align-items: baseline; gap: 5px; font-size: 0.72rem; }
+.hp-dice__label {
+	font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase;
+	font-weight: 700; color: var(--ink-dim);
 }
-.hp-temp { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--ink-dim); }
-.hp-temp input {
-	width: 2.6em; padding: 2px 2px; text-align: center;
-	background: var(--panel-2); color: var(--ink);
-	border: 1px solid var(--line); border-radius: var(--radius);
-	font-family: var(--sans); font-size: 0.8rem; font-weight: 700;
-	-moz-appearance: textfield;
-}
-.hp-temp input::-webkit-outer-spin-button,
-.hp-temp input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-
-.hp-dice { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; flex-wrap: wrap; }
-.hp-dice__label { color: var(--ink-dim); }
 .hp-dice__value { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .hp-dice__value.is-spent { color: var(--red); }
 .hp-dice__group {
-	padding: 1px 5px; border: 1px solid var(--line); border-radius: 999px;
-	background: var(--panel-2); color: var(--ink-dim); font-size: 0.7rem;
+	padding: 0 5px; border: 1px solid var(--line); border-radius: 999px;
+	background: var(--panel-2); color: var(--ink-dim); font-size: 0.65rem;
 }
 .hp-dice__group.is-spent { opacity: 0.45; text-decoration: line-through; }
 
 /* ---- rest buttons ------------------------------------------------ */
+.rest-buttons { display: flex; gap: 5px; }
+.rest-buttons .btn { padding: 3px 9px; font-size: 0.68rem; white-space: nowrap; }
 .btn--rest { border-color: var(--blue); color: var(--blue); }
 .btn--rest:hover { background: var(--blue); color: #fff; }
 .btn--rest-long { border-color: var(--yellow); color: var(--yellow); }
@@ -1432,7 +1434,12 @@ div.timeline__row {
 	.prop-chip { border: 1px solid #999; color: #000; cursor: auto; }
 	.info-btn { display: none !important; }
 	.hp-adjust, .rest-buttons, .hp-readout__max { display: none !important; }
-	.hp-readout__max-print { display: inline; font-weight: 700; }
+	.hp-readout__max-print {
+		display: inline; font-weight: 700; font-size: 1.5rem; color: #000;
+	}
+	.hp-readout__current { color: #000; }
+	.hp-temp, .hp-dice__group { border-color: #999; }
+	.hp-temp__input, .hp-temp__label, .hp-dice__label { color: #000; }
 	.hp-readout__current { color: #000; border-bottom: 1px solid #000; }
 	.hp-bar { border-color: #999; }
 	.hp-bar__fill { background: #ccc !important; }
@@ -1459,7 +1466,7 @@ div.timeline__row {
 
 /* ---- selling ----------------------------------------------------- */
 .sell-dialog__grid { display: flex; gap: 14px; flex-wrap: wrap; margin: 12px 0; }
-.sell-dialog__input {
+.creator input.sell-dialog__input {
 	width: 5em; padding: 4px 6px; text-align: center;
 	background: var(--panel-2); color: var(--ink);
 	border: 1px solid var(--line); border-radius: var(--radius);
@@ -1480,17 +1487,17 @@ div.timeline__row {
 .group-choice__btn:hover { border-color: var(--blue); color: var(--blue); }
 
 /* ---- the item builder ------------------------------------------- */
-.item-builder__name, .item-builder__notes {
+.creator input.item-builder__name, .creator textarea.item-builder__notes {
 	width: 100%; padding: 6px 8px;
 	background: var(--panel-2); color: var(--ink);
 	border: 1px solid var(--line); border-radius: var(--radius);
 	font-family: var(--sans); font-size: 0.95rem;
 }
-.item-builder__notes { resize: vertical; line-height: 1.5; }
+.creator textarea.item-builder__notes { resize: vertical; line-height: 1.5; }
 .item-builder__grid {
 	display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
 }
-.item-builder__grid input, .item-builder__grid select {
+.creator .item-builder__grid input, .creator .item-builder__grid select {
 	width: 100%; padding: 4px 6px;
 	background: var(--panel-2); color: var(--ink);
 	border: 1px solid var(--line); border-radius: var(--radius);
@@ -1547,3 +1554,191 @@ div.timeline__row {
 	min-width: 1.6em; text-align: center; font-weight: 700;
 	font-variant-numeric: tabular-nums;
 }
+
+/* ---- editing the hit point maximum ------------------------------- */
+.hp-max-dialog__field {
+	display: flex; align-items: center; justify-content: space-between;
+	gap: 10px; margin: 14px 0 6px;
+}
+.creator .hp-max-dialog__field input {
+	width: 5em; padding: 4px 6px; text-align: center;
+	font-size: 0.95rem; font-weight: 700;
+}
+
+/* ---- weapon mastery index --------------------------------------- *
+   Each mastery is a disclosure: the rule on top, the weapons that carry it
+   underneath, so "what does Sap do" and "what has Sap" are one answer. */
+.mastery-index { display: flex; flex-direction: column; gap: 6px; }
+.mastery-index__item {
+	border: 1px solid var(--line); border-radius: var(--radius);
+	background: var(--panel-2);
+}
+.mastery-index__summary {
+	display: flex; align-items: baseline; justify-content: space-between;
+	gap: 10px; padding: 8px 10px; cursor: pointer; list-style: none;
+}
+.mastery-index__summary::-webkit-details-marker { display: none; }
+.mastery-index__summary:hover .mastery-index__name { color: var(--blue); }
+.mastery-index__name { font-weight: 700; font-size: 0.95rem; }
+.mastery-index__count { font-size: 0.7rem; color: var(--ink-dim); white-space: nowrap; }
+.mastery-index__body { padding: 0 10px 10px; }
+.mastery-index__item[open] .mastery-index__summary { border-bottom: 1px solid var(--line); }
+
+.mastery-weapon-index { margin-top: 10px; }
+.mastery-weapon-index__head {
+	margin: 0 0 6px; font-size: 0.68rem; letter-spacing: 0.08em;
+	text-transform: uppercase; color: var(--blue); font-weight: 700;
+}
+.mastery-group { margin-bottom: 8px; }
+.mastery-group__label {
+	margin: 0 0 4px; font-size: 0.62rem; letter-spacing: 0.06em;
+	text-transform: uppercase; color: var(--ink-dim); font-weight: 700;
+}
+.mastery-weapons { display: flex; flex-wrap: wrap; gap: 5px; }
+.mastery-weapon { display: inline-flex; align-items: baseline; gap: 4px; }
+.mastery-weapon__name {
+	padding: 2px 7px; border-radius: 999px;
+	border: 1px solid var(--line); background: var(--bg);
+	font-size: 0.76rem; cursor: pointer;
+}
+.mastery-weapon__name:hover { border-color: var(--blue); color: var(--blue); }
+.mastery-weapon__tag { font-size: 0.6rem; color: var(--ink-dim); text-transform: uppercase; }
+.mastery-weapon__note {
+	max-width: 15em; font-size: 0.62rem; color: var(--yellow);
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* Text that 5etools links to a search page or a book chapter: real prose, but
+   nothing this database can open, so it must not look clickable. */
+.rr-plain { font-style: normal; }
+
+/* ================================================================== *
+ * The compendium: items, spells and feats to read rather than choose
+ * ================================================================== */
+.screen--compendium { display: flex; flex-direction: column; gap: var(--gap); }
+
+.compendium__head {
+	display: flex; align-items: flex-start; justify-content: space-between;
+	gap: var(--gap); flex-wrap: wrap;
+}
+
+.compendium__tabs {
+	display: flex; gap: 2px;
+	border-bottom: 1px solid var(--line);
+}
+.compendium__tab {
+	padding: 8px 18px; background: none; color: var(--ink-dim);
+	border: 1px solid transparent; border-bottom: none;
+	border-radius: var(--radius) var(--radius) 0 0;
+	font-family: var(--sans); font-size: 0.9rem; font-weight: 700;
+	cursor: pointer; margin-bottom: -1px;
+}
+.compendium__tab:hover { color: var(--ink); }
+.compendium__tab.is-active {
+	background: var(--panel); color: var(--yellow);
+	border-color: var(--line); border-bottom-color: var(--panel);
+}
+
+/* ---- the guide --------------------------------------------------- */
+.compendium__help {
+	background: var(--panel); border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.compendium__help > summary {
+	padding: 8px 12px; cursor: pointer;
+	font-size: 0.82rem; font-weight: 700; color: var(--blue);
+}
+.compendium__help-body { padding: 0 12px 12px; font-size: 0.85rem; line-height: 1.6; }
+.compendium__rules { margin: 8px 0; padding-left: 20px; }
+.compendium__rules li { margin-bottom: 3px; }
+.compendium__help code, .compendium__example code {
+	padding: 1px 5px; border-radius: 3px;
+	background: var(--bg); border: 1px solid var(--line);
+	color: var(--yellow); font-family: ui-monospace, Consolas, monospace;
+	font-size: 0.82em;
+}
+.compendium__examples { margin-top: 10px; }
+.compendium__examples h5 {
+	margin: 0 0 6px; font-size: 0.65rem; letter-spacing: 0.08em;
+	text-transform: uppercase; color: var(--ink-dim);
+}
+.compendium__example { margin: 3px 0; }
+
+/* ---- search and sort --------------------------------------------- */
+.compendium__controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.creator input.compendium__search { flex: 1; min-width: 240px; }
+.compendium__sort { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--ink-dim); }
+.creator .compendium__sort select { width: auto; padding: 6px 8px; font-size: 0.85rem; }
+
+/* ---- tag chips --------------------------------------------------- */
+.compendium__facets { display: flex; flex-direction: column; gap: 7px; }
+.facet { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.facet__label {
+	min-width: 8.5em; font-size: 0.62rem; letter-spacing: 0.08em;
+	text-transform: uppercase; color: var(--ink-dim); font-weight: 700;
+}
+.facet__chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.facet__chip {
+	display: inline-flex; align-items: baseline; gap: 5px;
+	padding: 2px 8px; border-radius: 999px;
+	background: var(--panel-2); color: var(--ink-dim);
+	border: 1px solid var(--line);
+	font-family: var(--sans); font-size: 0.74rem; cursor: pointer;
+	text-transform: capitalize;
+}
+.facet__chip:hover { border-color: var(--blue); color: var(--blue); }
+.facet__chip.is-on {
+	background: var(--blue); border-color: var(--blue); color: #fff;
+}
+.facet__count { font-size: 0.62rem; opacity: 0.7; font-variant-numeric: tabular-nums; }
+
+/* ---- results ----------------------------------------------------- */
+.compendium__summary {
+	display: flex; align-items: baseline; gap: 8px;
+	margin: 0; font-size: 0.8rem; color: var(--ink-dim);
+	padding-bottom: 6px; border-bottom: 1px solid var(--line);
+}
+.result-list {
+	display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 6px; margin-bottom: var(--gap);
+}
+.result {
+	display: flex; flex-direction: column; gap: 2px;
+	padding: 8px 10px; text-align: left;
+	background: var(--panel); color: var(--ink);
+	border: 1px solid var(--line); border-radius: var(--radius);
+	font-family: var(--sans); cursor: pointer;
+}
+.result:hover { border-color: var(--blue); }
+.result:hover .result__name { color: var(--blue); }
+.result__name { font-size: 0.9rem; font-weight: 700; }
+.result__meta {
+	font-size: 0.7rem; color: var(--ink-dim); text-transform: capitalize;
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.btn--reference { border-color: var(--yellow); color: var(--yellow); }
+.btn--reference:hover { background: var(--yellow); color: #181818; }
+
+@media (max-width: 720px) {
+	.facet { flex-direction: column; align-items: stretch; gap: 3px; }
+	.facet__label { min-width: 0; }
+}
+
+/* ---- enchantment templates -------------------------------------- */
+.compendium__expand { white-space: nowrap; }
+.compendium__expand.is-active { border-color: var(--yellow); color: var(--yellow); }
+
+.variant-targets { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.variant-targets__head {
+	margin: 0 0 8px; font-size: 0.68rem; letter-spacing: 0.08em;
+	text-transform: uppercase; color: var(--blue); font-weight: 700;
+}
+.variant-targets__list { display: flex; flex-wrap: wrap; gap: 5px; }
+.variant-target {
+	padding: 2px 8px; border-radius: 999px;
+	background: var(--panel-2); color: var(--ink-dim);
+	border: 1px solid var(--line);
+	font-family: var(--sans); font-size: 0.76rem; cursor: pointer;
+}
+.variant-target:hover { border-color: var(--blue); color: var(--blue); }

@@ -1,0 +1,85 @@
+{
+  "_source": "SRD 5.2.1, CC BY 4.0, Wizards of the Coast LLC",
+  "abilities": [
+    { "id": "str", "name": "Strength",     "short": "STR" },
+    { "id": "dex", "name": "Dexterity",    "short": "DEX" },
+    { "id": "con", "name": "Constitution", "short": "CON" },
+    { "id": "int", "name": "Intelligence", "short": "INT" },
+    { "id": "wis", "name": "Wisdom",       "short": "WIS" },
+    { "id": "cha", "name": "Charisma",     "short": "CHA" }
+  ],
+  "skills": [
+    { "id": "acrobatics",     "name": "Acrobatics",      "ability": "dex" },
+    { "id": "animal-handling","name": "Animal Handling", "ability": "wis" },
+    { "id": "arcana",         "name": "Arcana",          "ability": "int" },
+    { "id": "athletics",      "name": "Athletics",       "ability": "str" },
+    { "id": "deception",      "name": "Deception",       "ability": "cha" },
+    { "id": "history",        "name": "History",         "ability": "int" },
+    { "id": "insight",        "name": "Insight",         "ability": "wis" },
+    { "id": "intimidation",   "name": "Intimidation",    "ability": "cha" },
+    { "id": "investigation",  "name": "Investigation",   "ability": "int" },
+    { "id": "medicine",       "name": "Medicine",        "ability": "wis" },
+    { "id": "nature",         "name": "Nature",          "ability": "int" },
+    { "id": "perception",     "name": "Perception",      "ability": "wis" },
+    { "id": "performance",    "name": "Performance",     "ability": "cha" },
+    { "id": "persuasion",     "name": "Persuasion",      "ability": "cha" },
+    { "id": "religion",       "name": "Religion",        "ability": "int" },
+    { "id": "sleight-of-hand","name": "Sleight of Hand", "ability": "dex" },
+    { "id": "stealth",        "name": "Stealth",         "ability": "dex" },
+    { "id": "survival",       "name": "Survival",        "ability": "wis" }
+  ],
+  "proficiencyBonusByLevel": [2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,6,6,6,6],
+  "xpByLevel": [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000],
+  "abilityScoreMethods": [
+    {
+      "id": "standard-array",
+      "name": "Standard Array",
+      "desc": "Assign 15, 14, 13, 12, 10, 8 to your six abilities. Fast, balanced, and the default for most tables.",
+      "array": [15, 14, 13, 12, 10, 8]
+    },
+    {
+      "id": "point-buy",
+      "name": "Point Buy",
+      "desc": "Spend 27 points. Every score starts at 8. Costs rise steeply past 13, so you trade a peak for breadth.",
+      "points": 27,
+      "min": 8,
+      "max": 15,
+      "cost": { "8": 0, "9": 1, "10": 2, "11": 3, "12": 4, "13": 5, "14": 7, "15": 9 }
+    },
+    {
+      "id": "roll",
+      "name": "Roll 4d6 Drop Lowest",
+      "desc": "Roll four d6 six times, dropping the lowest die each time. Swingy: you might beat the array badly, or not.",
+      "dice": "4d6dl1"
+    },
+    {
+      "id": "manual",
+      "name": "Enter Manually",
+      "desc": "Type scores straight in. Use this if your DM handed you numbers or you rolled at the table on paper.",
+      "min": 1,
+      "max": 20
+    }
+  ],
+  "creationSteps": [
+    { "id": "class",      "name": "Class",      "blurb": "What you do in a fight and out of it." },
+    { "id": "origin",     "name": "Origin",     "blurb": "Species and background: where you came from." },
+    { "id": "abilities",  "name": "Abilities",  "blurb": "The six numbers everything else derives from." },
+    { "id": "details",    "name": "Details",    "blurb": "Name, alignment, and the human touches." },
+    { "id": "equipment",  "name": "Equipment",  "blurb": "What you carry into the first room." },
+    { "id": "review",     "name": "Review",     "blurb": "Check it, print it, play it." }
+  ],
+  "alignments": [
+    "Lawful Good", "Neutral Good", "Chaotic Good",
+    "Lawful Neutral", "True Neutral", "Chaotic Neutral",
+    "Lawful Evil", "Neutral Evil", "Chaotic Evil"
+  ],
+  "sizes": ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"],
+  "armorTrainingTypes": ["light", "medium", "heavy", "shields"],
+  "currencies": [
+    { "id": "cp", "name": "Copper",   "inGp": 0.01 },
+    { "id": "sp", "name": "Silver",   "inGp": 0.1 },
+    { "id": "ep", "name": "Electrum", "inGp": 0.5 },
+    { "id": "gp", "name": "Gold",     "inGp": 1 },
+    { "id": "pp", "name": "Platinum", "inGp": 10 }
+  ]
+}

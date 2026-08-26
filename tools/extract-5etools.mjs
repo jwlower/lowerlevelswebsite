@@ -192,7 +192,11 @@ function renderTag(tag, body) {
 		// arguments, unlike {@item Name|SOURCE|display}. Reading parts[2] here
 		// would print machine junk such as "level=0" into the rules text.
 		case "filter": case "quickref": case "book": case "adventure": case "footnote":
-			return `<span class="rr-ref">${first}</span>`;
+			// No rr-ref class: these route to a 5etools search page or a book
+			// chapter, neither of which this database contains. Marking them as
+			// references produced 95 spans across the class features that looked
+			// clickable and did nothing.
+			return `<span class="rr-plain">${first}</span>`;
 
 		default:
 			if (REF_TAGS.has(tag)) {
@@ -1669,8 +1673,26 @@ function extractItems() {
 			damage: i.dmg1,
 			damageType: i.dmgType ? DMG_TYPES[i.dmgType] ?? i.dmgType : undefined,
 			versatileDamage: i.dmg2,
-			properties: (i.property ?? []).map((p) => PROP_NAMES[p] ?? String(p).split("|")[0]),
-			mastery: (i.mastery ?? []).map((m) => String(m).split("|")[0]),
+			// Same shape trap as mastery: the Lance carries Two-Handed as an object
+			// with a note ("unless mounted") rather than a plain "2H|XPHB" string.
+			properties: (i.property ?? []).map((p) => {
+				const key = p && typeof p === "object" ? (p.uid ?? "") : p;
+				return PROP_NAMES[key] ?? String(key).split("|")[0];
+			}).filter(Boolean),
+			propertyNotes: (i.property ?? [])
+				.filter((p) => p && typeof p === "object" && p.note)
+				.map((p) => ({
+					property: PROP_NAMES[p.uid] ?? String(p.uid ?? "").split("|")[0],
+					note: renderPlain(p.note),
+				})),
+			// Usually a plain "Vex|XPHB" string, but an item can instead give an
+			// object carrying a note about how the mastery works for it (the
+			// Psychic Blade). Taking String() of that yielded "[object Object]".
+			mastery: (i.mastery ?? []).map((m) =>
+				String(m && typeof m === "object" ? (m.uid ?? "") : m).split("|")[0]).filter(Boolean),
+			masteryNotes: (i.mastery ?? [])
+				.filter((m) => m && typeof m === "object" && m.note)
+				.map((m) => ({ mastery: String(m.uid ?? "").split("|")[0], note: renderPlain(m.note) })),
 			range: deepRender(i.range),
 			reload: i.reload,
 			// Armor fields
@@ -1746,6 +1768,27 @@ function extractItems() {
 	 * produce two identical "Flame Tongue Greatsword" entries, so generated names
 	 * are deduped with the 2024 printing winning.
 	 */
+	/**
+	 * What kind of thing a base item is, in the words a player would use.
+	 *
+	 * Variants declare their targets as `requires` predicates ({weapon: true},
+	 * {type: "LA|XPHB"}, {sword: true}, and a dozen more shapes), which is awkward
+	 * to summarise directly. Reading the kind off the items a variant ACTUALLY
+	 * matched is exact rather than heuristic, so that is what happens below.
+	 */
+	const baseKind = (item) => {
+		const type = String(item.type ?? "").split("|")[0];
+		if (item.weapon || item.weaponCategory) return "weapon";
+		if (item.armor || ["LA", "MA", "HA"].includes(type)) return "armor";
+		if (type === "S") return "shield";
+		if (["A", "AF"].includes(type)) return "ammunition";
+		if (type === "SCF") return "spellcasting focus";
+		return "item";
+	};
+
+	// variantId -> the base items it produced, for the summary attached below.
+	const variantTargets = new Map();
+
 	const generated = [];
 	const generatedNames = new Set();
 	const baseItemsPreferred = [...(base?.baseitem ?? [])].sort(
@@ -1767,6 +1810,9 @@ function extractItems() {
 			if (generatedNames.has(dedupeKey)) continue;
 			generatedNames.add(dedupeKey);
 
+			if (!variantTargets.has(variantId)) variantTargets.set(variantId, []);
+			variantTargets.get(variantId).push({ name: item.name, kind: baseKind(item) });
+
 			generated.push(compact({
 				id: idOf(name, inh.source ?? v.source ?? "DMG"),
 				name,
@@ -1782,18 +1828,47 @@ function extractItems() {
 				// Variant text can reference {=baseName}; resolved when rendered,
 				// since one shared description serves every base item.
 				baseName: item.name,
+				// The full profile of the weapon or armour underneath, not just its
+				// damage die. Without this a "+1 Longsword" had no weaponCategory, so
+				// the character was not proficient with it and its attack bonus came
+				// out LOWER than a plain longsword's; it also lost Versatile, its Sap
+				// mastery, and its range.
 				type: item.type ? String(item.type).split("|")[0] : undefined,
+				typeName: TYPE_NAMES[item.type] ?? TYPE_NAMES[String(item.type ?? "").split("|")[0]],
 				weapon: item.weapon || undefined,
+				weaponCategory: item.weaponCategory,
 				armor: item.armor || undefined,
 				weight: item.weight,
 				damage: item.dmg1,
 				damageType: item.dmgType ? DMG_TYPES[item.dmgType] ?? item.dmgType : undefined,
+				versatileDamage: item.dmg2,
+				properties: (item.property ?? []).map((prop) => {
+					const key = prop && typeof prop === "object" ? (prop.uid ?? "") : prop;
+					return PROP_NAMES[key] ?? String(key).split("|")[0];
+				}).filter(Boolean),
+				mastery: (item.mastery ?? []).map((m) =>
+					String(m && typeof m === "object" ? (m.uid ?? "") : m).split("|")[0]).filter(Boolean),
+				range: deepRender(item.range),
+				reload: item.reload,
 				ac: item.ac,
+				strengthRequirement: item.strength ? Number(item.strength) : undefined,
+				stealthDisadvantage: item.stealth || undefined,
 				bonusWeapon: meta?.bonusWeapon,
 				bonusAc: meta?.bonusAc,
 				blurb: meta?.blurb,
 			}));
 		}
+	}
+
+	// Each template now knows what it applies to and how many things it can be,
+	// which is what lets the reference list "+1 Weapon" once instead of listing
+	// fifty-five "+1 Longsword"-shaped rows.
+	for (const variant of normVariants) {
+		const targets = variantTargets.get(variant.id) ?? [];
+		if (!targets.length) continue;
+		variant.appliesTo = uniq(targets.map((t) => t.kind)).sort();
+		variant.baseCount = targets.length;
+		variant.baseItemNames = uniq(targets.map((t) => t.name)).sort();
 	}
 
 	// items.json holds ordinary adventuring gear (Bedroll, Rope, Priest's Pack)

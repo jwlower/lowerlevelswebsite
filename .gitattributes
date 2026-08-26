@@ -1,0 +1,5 @@
+
+# The rules database is generated, minified JSON. Keep it byte-for-byte so a
+# rebuild that changes nothing produces no diff, and so line-ending conversion
+# never rewrites a four-megabyte file.
+dnd/creator/data/*.json -text

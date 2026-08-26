@@ -41,10 +41,24 @@ const RESOLVERS = {
 };
 
 /** Items live across three files, so they get their own resolver. */
-async function resolveItem(name) {
+/**
+ * Finds an item by name, preferring a printing.
+ *
+ * Most items appear in both the 2014 and 2024 books, so taking the first name
+ * match meant a 2024 character's Mace opened the PHB entry. The requested
+ * source wins; failing that the 2024 printing, which is the default the app is
+ * built around.
+ */
+async function resolveItem(name, source) {
 	if (!db.equipment) return null;
-	const match = (list) =>
-		list?.find((i) => i.name.toLowerCase() === name.toLowerCase());
+
+	const match = (list) => {
+		const hits = (list ?? []).filter((i) => i.name.toLowerCase() === name.toLowerCase());
+		if (!hits.length) return null;
+		return hits.find((i) => source && i.source?.toLowerCase() === source.toLowerCase())
+			?? hits.find((i) => i.edition === "2024")
+			?? hits[0];
+	};
 
 	const gear = match(db.equipment);
 	if (gear) return { entry: gear, kind: "Equipment" };
@@ -79,7 +93,7 @@ function resolveClassFeature(name) {
  * clicking "Insight" gets the 2024 wording where it exists.
  */
 export async function lookup(tag, name, source) {
-	if (tag === "item") return resolveItem(name);
+	if (tag === "item") return resolveItem(name, source);
 	if (tag === "classFeature" || tag === "subclassFeature") return resolveClassFeature(name);
 
 	const resolver = RESOLVERS[tag];
@@ -277,8 +291,152 @@ function itemStats(item) {
 }
 
 /** Opens the entry a reference points at, or explains why it cannot. */
+/* ------------------------------------------------------------------ *
+ * Weapon masteries
+ * ------------------------------------------------------------------ */
+
+/**
+ * Every weapon that carries a given mastery.
+ *
+ * The database records this the other way round -- each weapon names its
+ * mastery -- so the index is built by walking the weapons. It is worth doing:
+ * "which weapons have Sap?" is the question you actually ask at the table, and
+ * the books only answer "what does Sap do?".
+ *
+ * Magic items are skipped: they inherit their base weapon's mastery, so
+ * including them would bury Longsword under two hundred +1 Longswords.
+ */
+export function weaponsWithMastery(masteryName, edition = "2024") {
+	const wanted = String(masteryName).toLowerCase();
+	const seen = new Set();
+	const out = [];
+
+	for (const item of db.equipment ?? []) {
+		if (!item.weapon) continue;
+		if (item.edition && item.edition !== edition) continue;
+		if (!(item.mastery ?? []).some((m) => String(m).toLowerCase() === wanted)) continue;
+		const key = item.name.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+
+		const note = (item.masteryNotes ?? [])
+			.find((n) => String(n.mastery).toLowerCase() === wanted)?.note;
+		out.push({
+			name: item.name,
+			id: item.id,
+			// Carried so the weapon's popover opens the printing this list was
+			// filtered to, rather than whichever edition happens to match first.
+			source: item.source,
+			category: item.weaponCategory,
+			ranged: item.type === "R",
+			damage: [item.damage, item.damageType].filter(Boolean).join(" "),
+			note,
+		});
+	}
+
+	// Simple before martial, then alphabetical: that is how the weapon table reads.
+	const rank = (c) => (c === "simple" ? 0 : c === "martial" ? 1 : 2);
+	return out.sort((a, b) => rank(a.category) - rank(b.category) || a.name.localeCompare(b.name));
+}
+
+/** All masteries for an edition, in the order the rules list them. */
+export async function allMasteries(edition = "2024") {
+	await ensure("reference");
+	return (db.reference?.itemMasteries ?? [])
+		.filter((m) => !m.edition || m.edition === edition)
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The weapon list shown under a mastery's rules text. */
+function masteryWeaponList(masteryName, edition) {
+	const weapons = weaponsWithMastery(masteryName, edition);
+	if (!weapons.length) {
+		return el("p.muted", { text: "No weapon in the loaded database has this mastery." });
+	}
+
+	const group = (label, list) => (list.length
+		? el("div.mastery-group", {}, [
+			el("h5.mastery-group__label", { text: label }),
+			el("div.mastery-weapons", {}, list.map((w) =>
+				el("span.mastery-weapon", {}, [
+					// The weapon opens too, so one popover leads to the next.
+					el("span.rr-ref.mastery-weapon__name", {
+						dataset: { ref: `item|${w.name}|${w.source ?? ""}` },
+						role: "button", tabindex: "0",
+						title: `${w.damage || "no damage listed"} — click to read`,
+						text: w.name,
+					}),
+					w.ranged && el("span.mastery-weapon__tag", { text: "ranged" }),
+					w.note && el("span.mastery-weapon__note", { text: w.note, title: w.note }),
+				].filter(Boolean)),
+			)),
+		])
+		: null);
+
+	return el("div.mastery-weapon-index", {}, [
+		el("h4.mastery-weapon-index__head", {
+			text: `Weapons with ${masteryName} (${weapons.length})`,
+		}),
+		group("Simple", weapons.filter((w) => w.category === "simple")),
+		group("Martial", weapons.filter((w) => w.category === "martial")),
+		group("Other", weapons.filter((w) => w.category !== "simple" && w.category !== "martial")),
+	].filter(Boolean));
+}
+
+/**
+ * The full mastery reference: all eight, what each does, and which weapons have
+ * them.
+ *
+ * This is the page the Weapon Mastery feature needs and the book does not
+ * provide in one place.
+ */
+export async function showMasteryIndex(edition = "2024") {
+	const body = el("div", {}, [el("p.muted", { text: "Loading…" })]);
+	const close = modal("Weapon masteries", body);
+
+	const masteries = await allMasteries(edition);
+	if (!masteries.length) {
+		body.replaceChildren(el("p", {
+			text: "Weapon masteries are a 2024 rule, and none are in the loaded database.",
+		}));
+		return close;
+	}
+
+	body.replaceChildren(
+		el("p.muted", {
+			text: "A mastery is a bonus effect a weapon gives you, if your class lets you use that weapon's mastery. Each one below lists the weapons that carry it.",
+		}),
+		el("div.mastery-index", {}, masteries.map((m) =>
+			el("details.mastery-index__item", {}, [
+				el("summary.mastery-index__summary", {}, [
+					el("span.mastery-index__name", { text: m.name }),
+					el("span.mastery-index__count", {
+						text: `${weaponsWithMastery(m.name, edition).length} weapons`,
+					}),
+				]),
+				el("div.mastery-index__body", {}, [
+					rulesHtml(m.html ?? m.blurb ?? ""),
+					masteryWeaponList(m.name, edition),
+				]),
+			]),
+		)),
+	);
+	return close;
+}
+
 export async function showReference(refValue) {
 	const [tag, name, source] = String(refValue).split("|");
+	// The mastery index is a page of our own rather than a database entry, so it
+	// needs no name after the tag.
+	if (tag === "masteryIndex") return showMasteryIndex(name || "2024");
+
+	// The Weapon Mastery feature links "mastery properties" as a variant rule,
+	// but 5etools keeps no entry under that name, so the link led nowhere. The
+	// index below is a better answer than the rule text would have been anyway:
+	// it lists every mastery and the weapons that carry it.
+	if (tag === "variantrule" && /weapon mastery|mastery propert/i.test(name)) {
+		return showMasteryIndex(source === "PHB" ? "2014" : "2024");
+	}
 	if (!tag || !name) return;
 
 	// Show something immediately: some lookups need to fetch a data file.
@@ -294,6 +452,17 @@ export async function showReference(refValue) {
 
 	if (found?.entry) {
 		body.replaceChildren(renderEntry(found.entry, found.kind, tag));
+		// "What does Sap do?" is only half the question; the other half is which
+		// weapons have it, so both go in the one popover.
+		if (tag === "itemMastery") {
+			body.append(masteryWeaponList(found.entry.name, found.entry.edition ?? "2024"));
+			body.append(el("div.btn-row", {}, [
+				el("button.btn.btn--small", {
+					type: "button", text: "All masteries",
+					onclick: () => showMasteryIndex(found.entry.edition ?? "2024"),
+				}),
+			]));
+		}
 	} else {
 		body.replaceChildren(el("div", {}, [
 			el("p", { text: `No entry for "${name}" in the loaded database.` }),

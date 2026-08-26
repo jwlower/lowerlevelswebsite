@@ -9,6 +9,7 @@ import { el, mount, section, field, modal, notice, toast, card, choiceList } fro
 import { relevantSteps, STEPS } from "./wizard.js";
 import { renderSheet } from "./sheet.js";
 import { renderSpellSheet } from "./spellsheet.js";
+import { compendiumScreen } from "./compendium.js";
 import { installGlossary } from "./glossary.js";
 import { installDiceRoller } from "./dice.js";
 import { asiFeatOptions, featOptionsEditor, pendingSummary } from "./feats.js";
@@ -65,6 +66,25 @@ let pendingAnchor = null;
  * Roster
  * ------------------------------------------------------------------ */
 
+/**
+ * The reference library: items, spells and feats to read rather than choose.
+ *
+ * It sits outside the character flow deliberately -- looking up what a Ring of
+ * Spell Storing does should not need a character open -- so it clears the
+ * session and lives beside the roster.
+ */
+let compendiumTab = "items";
+
+function showCompendium(tab = compendiumTab) {
+	session = null;
+	compendiumTab = tab;
+	mount(root, compendiumScreen({
+		tab,
+		onBack: () => showRoster(),
+		onTabChange: (id) => { compendiumTab = id; },
+	}));
+}
+
 function showRoster() {
 	session = null;
 	const characters = state.listCharacters();
@@ -89,6 +109,13 @@ function showRoster() {
 					type: "button", text: "Export all", onclick: () => state.exportRoster(),
 				}),
 				el("button.btn", { type: "button", text: "Homebrew", onclick: homebrewFlow }),
+				// Research, rather than character building: browsable catalogues of
+				// items, spells and feats.
+				el("button.btn.btn--reference", {
+					type: "button", text: "Reference",
+					title: "Browse items, spells and feats",
+					onclick: () => showCompendium(),
+				}),
 			].filter(Boolean)),
 		]),
 

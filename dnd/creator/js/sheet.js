@@ -7,8 +7,8 @@
  */
 
 import { db, getSpecies, getClass, getBackground, getSubclass, getItem } from "./data.js";
-import { el, section, modal, rulesHtml, notice, toast, propertyChips, infoButton, itemLink, refLink } from "./ui.js";
-import { showSpell, showReference } from "./glossary.js";
+import { el, section, modal, rulesHtml, notice, toast, choiceList, propertyChips, infoButton, itemLink, refLink } from "./ui.js";
+import { showSpell, showReference, showMasteryIndex } from "./glossary.js";
 import { isUnpackable, unpack, packSummary, sellDialog, groupChoiceDialog, customItemBuilder } from "./items.js";
 import { describeEffects } from "./effects.js";
 import { findCreature, statBlock, creatureSubtitle, showCreature, creatureRefLinks } from "./statblock.js";
@@ -387,15 +387,51 @@ function hpBlock(session, char, d, onRerender) {
 	const tone = current <= 0 ? "is-down" : current <= max / 2 ? "is-hurt" : "";
 
 	return el("div.hp-block", {}, [
-		el("div.hp-readout", {}, [
-			el("span.hp-readout__label", { text: "Hit Points" }),
-			el("div.hp-readout__row", {}, [
+		// Caption on the left, the adjuster tucked on the right of the same line.
+		// Putting them on one row costs nothing and saves a whole band of empty
+		// space, which is what the stacked version was mostly made of.
+		el("div.hp-row.hp-row--head", {}, [
+			el("span.hp-label", { text: "Hit Points" }),
+
+			// -[ n ]+ : the amount in the middle, the direction either side. The
+			// amount is read when a button is pressed rather than when the block is
+			// drawn, because typing into the field deliberately does not redraw the
+			// sheet -- that would take the caret away mid-number.
+			el("div.hp-adjust.no-print", {}, [
+				el("button.hp-adjust__btn", {
+					type: "button", text: "−", title: "Take this much damage",
+					onclick: () => shift(-currentStep()),
+				}),
+				el("input.hp-adjust__amount", {
+					type: "number", min: 1, value: step,
+					title: "How much to add or take away",
+					oninput: (e) => session.update((c) => ({
+						...c,
+						hp: { ...(c.hp ?? {}), adjustBy: Math.max(1, Math.floor(Number(e.target.value) || 1)) },
+					})),
+				}),
+				el("button.hp-adjust__btn", {
+					type: "button", text: "+", title: "Heal this much",
+					onclick: () => shift(currentStep()),
+				}),
+			]),
+		]),
+
+		// The numbers, sharing a baseline: the big total on the left, temporary
+		// hit points squared off on the right.
+		el("div.hp-row.hp-row--numbers", {}, [
+			el("div.hp-readout", {}, [
 				// Editable, because a ruling at the table beats any button.
 				el("input.hp-readout__current", {
 					type: "number",
 					value: current,
 					class: tone,
 					title: "Current hit points",
+					// Sized to the digits it actually holds, so a two-digit total sits
+					// flush against the left edge instead of floating in a box wide
+					// enough for four. `ch` is exact here because the font is set to
+					// tabular numerals.
+					style: `width: ${Math.max(2, String(current).length)}ch`,
 					oninput: (e) => session.update((c) => ({
 						...c, hp: { ...(c.hp ?? {}), current: Number(e.target.value) || 0 },
 					})),
@@ -412,29 +448,18 @@ function hpBlock(session, char, d, onRerender) {
 				// Printing needs the number without the button chrome.
 				el("span.hp-readout__max-print", { text: max }),
 			]),
-		]),
 
-		// -[ n ]+ : the amount in the middle, the direction either side. The amount
-		// is read when the button is pressed rather than when the block is drawn,
-		// because typing into the field deliberately does not redraw the sheet --
-		// that would take the caret away mid-number.
-		el("div.hp-adjust", {}, [
-			el("button.hp-adjust__btn", {
-				type: "button", text: "−", title: "Take this much damage",
-				onclick: () => shift(-currentStep()),
-			}),
-			el("input.hp-adjust__amount", {
-				type: "number", min: 1, value: step,
-				title: "How much to add or take away",
-				oninput: (e) => session.update((c) => ({
-					...c,
-					hp: { ...(c.hp ?? {}), adjustBy: Math.max(1, Math.floor(Number(e.target.value) || 1)) },
-				})),
-			}),
-			el("button.hp-adjust__btn", {
-				type: "button", text: "+", title: "Heal this much",
-				onclick: () => shift(currentStep()),
-			}),
+			el("label.hp-temp", { class: temp > 0 ? "is-on" : "" }, [
+				el("span.hp-temp__label", { text: "Temp" }),
+				el("input.hp-temp__input", {
+					type: "number", min: 0, value: temp,
+					title: "Temporary hit points are lost first and never stack",
+					oninput: (e) => session.update((c) => ({
+						...c, hp: { ...(c.hp ?? {}), temp: Math.max(0, Number(e.target.value) || 0) },
+					})),
+					onchange: () => onRerender?.(),
+				}),
+			]),
 		]),
 
 		// A filled bar reads faster than the numbers alone.
@@ -445,23 +470,12 @@ function hpBlock(session, char, d, onRerender) {
 			}),
 		]),
 
-		el("div.hp-extra", {}, [
-			el("label.hp-temp", {}, [
-				el("span", { text: "Temp HP" }),
-				el("input", {
-					type: "number", min: 0, value: temp,
-					title: "Temporary hit points are lost first and never stack",
-					oninput: (e) => session.update((c) => ({
-						...c, hp: { ...(c.hp ?? {}), temp: Math.max(0, Number(e.target.value) || 0) },
-					})),
-					onchange: () => onRerender?.(),
-				}),
-			]),
-
+		// Hit dice and the rests belong together: one is spent during the other.
+		el("div.hp-row.hp-row--foot", {}, [
 			el("div.hp-dice", {}, [
 				el("span.hp-dice__label", { text: "Hit dice" }),
 				el("span.hp-dice__value", {
-					text: `${diceLeft} / ${diceTotal}`,
+					text: `${diceLeft}/${diceTotal}`,
 					class: diceLeft === 0 ? "is-spent" : "",
 					title: "Spend these on a short rest",
 				}),
@@ -471,10 +485,9 @@ function hpBlock(session, char, d, onRerender) {
 					title: `${h.available} of ${h.total} ${h.die} left`,
 				})),
 			]),
-		]),
 
-		// The rests sit with the hit points, since that is what they restore.
-		restButtons(session, char, d, onRerender),
+			restButtons(session, char, d, onRerender),
+		]),
 	]);
 }
 
