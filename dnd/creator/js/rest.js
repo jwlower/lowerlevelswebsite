@@ -96,8 +96,11 @@ export function restPreview(char, kind) {
 		lines.push(`${r.name} — ${r.used} of ${r.max} use${r.max === 1 ? "" : "s"}`);
 	}
 
+	// Null for a Monk, Fighter, Barbarian or any other non-caster, so this has to
+	// be guarded: reading slotsUsed off it threw before the dialog could open,
+	// which looked exactly like the Long rest button doing nothing.
 	const sc = rules.spellcasting(char);
-	if (kind === "long") {
+	if (kind === "long" && sc) {
 		const slots = sc.slotsUsed?.reduce((a, b) => a + b, 0) ?? 0;
 		if (slots) lines.push(`${slots} spell slot${slots === 1 ? "" : "s"}`);
 	}

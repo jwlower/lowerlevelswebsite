@@ -463,12 +463,32 @@ const blockToHtml = (b) => {
 };
 
 /** Short one-line summary used for card blurbs in the picker UI. */
+/**
+ * The first readable sentence or two of a block of rules text.
+ *
+ * Cutting at a fixed character count landed mid-word, and worse, sometimes
+ * landed just after a full stop and then added an ellipsis anyway -- the Bugbear
+ * read "...in hard-to-reach and shadowed spaces.\u2026", which makes it look as
+ * though the text is hiding something. So: stop at the last sentence end if
+ * there is one far enough in, otherwise at a word boundary, and only add the
+ * ellipsis when something really was cut off mid-thought.
+ */
 function blurbFrom(blocks, max = 190) {
 	for (const b of blocks) {
 		if (b.type !== "text") continue;
-		const plain = b.html.replace(/<[^>]+>/g, "").trim();
+		const plain = b.html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 		if (plain.length < 25) continue;
-		return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}\u2026` : plain;
+		if (plain.length <= max) return plain;
+
+		const window = plain.slice(0, max);
+		const sentence = Math.max(
+			window.lastIndexOf(". "), window.lastIndexOf("! "), window.lastIndexOf("? "),
+		);
+		// Only honour a sentence break that still leaves a useful blurb.
+		if (sentence >= max * 0.45) return window.slice(0, sentence + 1);
+
+		const space = window.lastIndexOf(" ");
+		return `${(space > 0 ? window.slice(0, space) : window).trimEnd()}\u2026`;
 	}
 	return "";
 }
@@ -488,6 +508,32 @@ function blurbFrom(blocks, max = 190) {
  * languages keep their printed names, since slugging turns "Calligrapher's
  * Supplies" into "calligrapher-s-supplies", which then displays as nonsense.
  */
+/**
+ * Damage resistances, flattened to something printable.
+ *
+ * A species either resists outright ("fire") or picks from a list -- the
+ * Dragonborn chooses its draconic ancestry. 5etools stores the choice as a
+ * nested {choose:{from:[...]}}, which the species card was rendering straight
+ * onto the page as a raw object.
+ */
+function normResist(resist) {
+	if (!resist) return undefined;
+	const fixed = [];
+	const choices = [];
+
+	for (const entry of [].concat(resist)) {
+		if (typeof entry === "string") { fixed.push(entry); continue; }
+		if (entry?.choose?.from) {
+			choices.push({ count: entry.choose.count ?? 1, from: entry.choose.from.map(String) });
+		}
+	}
+	if (!fixed.length && !choices.length) return undefined;
+	return compact({
+		fixed: fixed.length ? fixed : undefined,
+		choices: choices.length ? choices : undefined,
+	});
+}
+
 function normProficiencies(arr, { slugify = true } = {}) {
 	if (!arr) return { fixed: [], choices: [] };
 	const fixed = [];
@@ -638,15 +684,28 @@ const titleCase = (s) =>
  * Descriptive flavour text lives in separate fluff-*.json files. We only want
  * the opening paragraph, as a blurb for the picker cards.
  */
+/**
+ * Descriptive text, which lives in a separate "fluff" file from the mechanics.
+ *
+ * Both the teaser and the full prose are kept. Only the teaser was stored
+ * before, so a species or background card showed a sentence of flavour and then
+ * its Details view showed nothing but a bullet list of proficiencies -- the
+ * description appeared to vanish exactly when you asked for more of it.
+ */
 function loadFluff(file, key) {
 	const raw = readJson(file);
 	const map = new Map();
 	for (const f of raw?.[key] ?? []) {
-		const b = blurbFrom(renderEntries(f.entries));
-		if (b) map.set(`${f.name}|${f.source}`, b);
+		const blocks = renderEntries(f.entries);
+		const teaser = blurbFrom(blocks);
+		const html = blocks.map(blockToHtml).join("");
+		if (teaser || html) map.set(`${f.name}|${f.source}`, { teaser, html });
 	}
 	return map;
 }
+
+/** The teaser only, for the places that just want a line. */
+const fluffTeaser = (map, name, source) => map.get(`${name}|${source}`)?.teaser ?? "";
 
 /**
  * 2024 species express their required pick (lineage, ancestry, legacy) inside
@@ -797,7 +856,7 @@ function extractSpecies() {
 			size: r.size,
 			speed: typeof r.speed === "object" ? r.speed : { walk: r.speed ?? 30 },
 			darkvision: r.darkvision,
-			resist: r.resist,
+			resist: normResist(r.resist),
 			immune: r.immune,
 			conditionImmune: r.conditionImmune,
 			ability: normAbility(r.ability),
@@ -805,7 +864,9 @@ function extractSpecies() {
 			languageProficiencies: normProficiencies(r.languageProficiencies, { slugify: false }),
 			traitTags: r.traitTags,
 			age: r.age,
-			blurb: fluff.get(`${r.name}|${r.source}`) ?? blurbFrom(blocks),
+			blurb: fluffTeaser(fluff, r.name, r.source) || blurbFrom(blocks),
+			// The full flavour text, shown above the traits in the Details view.
+			description: fluff.get(`${r.name}|${r.source}`)?.html,
 			// Spells this species hands out in its trait text.
 			spellRefs: collectSpellRefs(r.entries),
 			traits,
@@ -822,7 +883,7 @@ function extractSpecies() {
 					srd: isSrd(s),
 					speed: typeof s.speed === "object" ? s.speed : s.speed ? { walk: s.speed } : undefined,
 					darkvision: s.darkvision,
-					resist: s.resist,
+					resist: normResist(s.resist),
 					ability: normAbility(s.ability),
 					skillProficiencies: normProficiencies(s.skillProficiencies),
 					blurb: blurbFrom(sb),
@@ -864,7 +925,8 @@ function extractBackgrounds() {
 			languageProficiencies: normProficiencies(b.languageProficiencies, { slugify: false }),
 			startingEquipment: normStartingEquipment(b.startingEquipment),
 			spellRefs: collectSpellRefs(b.entries),
-			blurb: fluff.get(`${b.name}|${b.source}`) ?? blurbFrom(blocks),
+			blurb: fluffTeaser(fluff, b.name, b.source) || blurbFrom(blocks),
+			description: fluff.get(`${b.name}|${b.source}`)?.html,
 			html: blocks.map(blockToHtml).join(""),
 		});
 	});
@@ -1314,11 +1376,14 @@ function extractClasses() {
 		const raw = readJson("class", file);
 		if (!raw?.class) continue;
 
+		// Same { teaser, html } shape as loadFluff, so fluffTeaser works on it too.
 		const fluffRaw = readJson("class", `fluff-${file}`);
 		const fluff = new Map();
 		for (const f of fluffRaw?.classFluff ?? []) {
-			const b = blurbFrom(renderEntries(f.entries));
-			if (b) fluff.set(`${f.name}|${f.source}`, b);
+			const blocks = renderEntries(f.entries);
+			const teaser = blurbFrom(blocks);
+			const html = blocks.map(blockToHtml).join("");
+			if (teaser || html) fluff.set(`${f.name}|${f.source}`, { teaser, html });
 		}
 
 		// Index features so the "Name|Class|Source|Level" refs can be resolved.
@@ -1338,10 +1403,39 @@ function extractClasses() {
 			);
 		}
 
-		const resolveFeatureRef = (ref, index) => {
+		/**
+		 * Resolves a "Name|Class|Source|Level" feature reference.
+		 *
+		 * Newer books append the feature's OWN source, making the reference one
+		 * part longer than the index key: the 2024 Artificer lists
+		 * "Spellcasting|Artificer|EFA|1|EFA" where the 2014 one lists
+		 * "Magical Tinkering|Artificer|TCE|1". Matching only the full string
+		 * therefore dropped every feature of every class printed that way -- the
+		 * 2024 Artificer came out with twenty levels and nothing in them.
+		 *
+		 * The 2014 books have the opposite problem: they leave the source blank and
+		 * expect it to default to the book the class came from, so the Fighter
+		 * lists "Fighting Style|Fighter||1". Matching only the literal string meant
+		 * every 2014 class came out with twenty empty levels too.
+		 *
+		 * `parts` is how many fields the index is keyed on; `fallbackSource` fills
+		 * the blanks.
+		 */
+		const resolveFeatureRef = (ref, index, parts, fallbackSource) => {
 			const key = (typeof ref === "string" ? ref : ref.classFeature ?? ref.subclassFeature ?? "")
 				.toLowerCase();
-			return index.get(key) ?? null;
+			const segs = key.split("|");
+			const filled = segs.map((seg) => (seg === "" ? String(fallbackSource ?? "").toLowerCase() : seg));
+
+			for (const candidate of [
+				key,
+				segs.slice(0, parts).join("|"),
+				filled.join("|"),
+				filled.slice(0, parts).join("|"),
+			]) {
+				if (index.has(candidate)) return index.get(candidate);
+			}
+			return null;
 		};
 
 		/**
@@ -1394,7 +1488,7 @@ function extractClasses() {
 
 			for (const ref of c.classFeatures ?? []) {
 				const isObj = typeof ref === "object";
-				const cf = resolveFeatureRef(ref, featureIndex);
+				const cf = resolveFeatureRef(ref, featureIndex, 4, c.source);
 				const refStr = isObj ? ref.classFeature : ref;
 				const lvl = Number(String(refStr).split("|")[3]) || 1;
 				if (lvl < 1 || lvl > 20) continue;
@@ -1440,7 +1534,7 @@ function extractClasses() {
 				.map((s) => {
 					const sLevels = Array.from({ length: 20 }, (_, i) => ({ level: i + 1, features: [] }));
 					for (const ref of s.subclassFeatures ?? []) {
-						const sf = resolveFeatureRef(ref, subFeatureIndex);
+						const sf = resolveFeatureRef(ref, subFeatureIndex, 6, c.source);
 						const refStr = typeof ref === "string" ? ref : ref.subclassFeature ?? "";
 						const lvl = Number(String(refStr).split("|")[5]) || Number(sf?.level) || 1;
 						if (!sf || lvl < 1 || lvl > 20) continue;
@@ -1486,7 +1580,7 @@ function extractClasses() {
 				edition: editionOf(c),
 				srd: isSrd(c),
 				srdSource: srdSourceOf(c),
-				blurb: fluff.get(`${c.name}|${c.source}`) ?? "",
+				blurb: fluffTeaser(fluff, c.name, c.source),
 				hitDie: c.hd?.faces ?? 8,
 				primaryAbility: (c.primaryAbility ?? []).flatMap((a) =>
 					Object.keys(a).filter((k) => a[k] === true),

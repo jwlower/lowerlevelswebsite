@@ -10,6 +10,7 @@ import { relevantSteps, STEPS } from "./wizard.js";
 import { renderSheet } from "./sheet.js";
 import { renderSpellSheet } from "./spellsheet.js";
 import { compendiumScreen } from "./compendium.js";
+import { registerServiceWorker, installControls } from "./install.js";
 import { installGlossary } from "./glossary.js";
 import { installDiceRoller } from "./dice.js";
 import { asiFeatOptions, featOptionsEditor, pendingSummary } from "./feats.js";
@@ -33,6 +34,10 @@ let pendingAnchor = null;
 /* ------------------------------------------------------------------ *
  * Boot
  * ------------------------------------------------------------------ */
+
+// Installability and offline caching. A no-op unless the page is on a secure
+// origin, so this is safe to call unconditionally.
+registerServiceWorker();
 
 (async function boot() {
 	mount(root, el("div.loading", {}, [
@@ -129,12 +134,13 @@ function showRoster() {
 			]),
 
 		el("footer.roster__footer", {}, [
+			installControls(),
 			el("p.muted", {
 				text: `Rules database: ${meta.tier === "srd" ? "SRD only" : "full local build"} · `
 					+ `${meta.counts?.["classes.json"] ?? 0} classes, ${meta.counts?.["species.json"] ?? 0} species, `
 					+ `${meta.counts?.["spells.json"] ?? 0} spells`,
 			}),
-		]),
+		].filter(Boolean)),
 	]));
 }
 

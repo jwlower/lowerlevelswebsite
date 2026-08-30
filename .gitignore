@@ -149,3 +149,4 @@ dist
 # It contains complete book text, so this repository must stay private.
 # See dnd/creator/data/README.md.
 # ---------------------------------------------------------------------------
+tools/.certs/

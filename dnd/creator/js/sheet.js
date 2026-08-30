@@ -1197,6 +1197,19 @@ function featuresBlock(char, d, { jump }) {
 				el("div.timeline__level", {
 					text: level === 1 ? "Level 1 & origin" : `Level ${level}`,
 				}),
+				// On paper the sheet has to fit, so each level collapses to one
+				// line of names. Built here rather than coaxed out of the <details>
+				// elements with CSS, which fight being laid out inline and would
+				// leave the names running together.
+				el("div.timeline__print.print-only", {
+					text: rows
+						.map((r) => {
+							const picks = (r.picks ?? []).map((p) => p.name).join(", ");
+							const name = r.name ?? r.originFeature;
+							return picks ? `${name}: ${picks}` : name;
+						})
+						.join(" · "),
+				}),
 				el("div.timeline__rows", {}, rows.map((row) => timelineRow(row, jump))),
 			]))),
 	);
@@ -1315,9 +1328,13 @@ function proficienciesBlock(d) {
 function effectsBlock(char) {
 	const list = describeEffects(char);
 	if (!list.length) return null;
-	return sheetBox("Applied automatically",
+	// Marked no-print: this box explains where derived numbers came from, which
+	// is useful on screen and pure padding on a sheet you play from.
+	const box = sheetBox("Applied automatically",
 		el("ul.effect-list", {}, list.map((t) => el("li", { text: t }))),
 	);
+	box.classList.add("no-print");
+	return box;
 }
 
 function detailsBlock(char) {

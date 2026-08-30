@@ -471,6 +471,21 @@ function showSubclassDetail(sub) {
  * Step 2 - Species
  * ------------------------------------------------------------------ */
 
+/**
+ * "Resist fire", or "Resist one of acid, cold, fire, lightning, poison".
+ *
+ * A Dragonborn's resistance follows its ancestry, so it is a choice rather than
+ * a fixed value; that choice used to print as a raw object on the species card.
+ */
+function describeResist(resist) {
+	if (!resist) return null;
+	const parts = [...(resist.fixed ?? [])];
+	for (const choice of resist.choices ?? []) {
+		parts.push(`${choice.count > 1 ? `${choice.count} of` : "one of"} ${choice.from.join(", ")}`);
+	}
+	return parts.length ? `Resist ${parts.join("; ")}` : null;
+}
+
 const speciesStep = {
 	id: "species",
 	title: "Species",
@@ -494,7 +509,7 @@ const speciesStep = {
 						blurb: sp.blurb,
 						meta: [
 							sp.darkvision ? `Darkvision ${sp.darkvision} ft` : null,
-							(sp.resist ?? []).length ? `Resist ${sp.resist.join(", ")}` : null,
+							describeResist(sp.resist),
 							sp.srd ? "SRD" : sp.source,
 						].filter(Boolean),
 						selected: char.speciesId === sp.id,
@@ -627,12 +642,17 @@ const stripHtml = (h) => String(h ?? "").replace(/<[^>]+>/g, "").trim();
 function showSpeciesDetail(sp) {
 	modal(sp.name, el("div", {}, [
 		el("p.muted", { text: `${sp.source}${sp.page ? ` p.${sp.page}` : ""}` }),
-		sp.blurb && el("p", { text: sp.blurb }),
+		// The full description where the book has one, falling back to the teaser
+		// the card already showed. Without this the Details view was traits only,
+		// so asking for more gave you less prose than you started with.
+		sp.description
+			? rulesHtml(sp.description)
+			: (sp.blurb && el("p", { text: sp.blurb })),
 		...(sp.traits ?? []).map((t) => el("div.feature-block", {}, [
 			el("h4", { text: t.name }),
 			rulesHtml(t.html),
 		])),
-	]));
+	].filter(Boolean)));
 }
 
 /* ------------------------------------------------------------------ *
@@ -894,10 +914,13 @@ const backgroundStep = {
 							}));
 							ctx.rerender();
 						},
+						// The description comes first: asking for more detail should not
+						// show LESS prose than the card already did.
 						onInfo: () => modal(bg.name, el("div", {}, [
 							el("p.muted", { text: bg.source }),
+							bg.description && rulesHtml(bg.description),
 							rulesHtml(bg.html),
-						])),
+						].filter(Boolean))),
 					}),
 				)),
 			),
@@ -1037,11 +1060,19 @@ const abilitiesStep = {
 						blurb: m.desc,
 						selected: char.abilityMethod === m.id,
 						onSelect: () => {
+							// Standard array starts UNASSIGNED rather than at 10.
+							// Defaulting to 10 collided with the 10 in the array itself:
+							// six abilities each "holding" a 10 consumed the array's only
+							// 10, so it vanished from every dropdown. Null reads as 10 for
+							// derived stats but as "nothing chosen" here.
+							const blank = m.id === "point-buy"
+								? { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 }
+								: m.id === "standard-array"
+									? { str: null, dex: null, con: null, int: null, wis: null, cha: null }
+									: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
 							session.update({
 								abilityMethod: m.id,
-								baseAbilities: m.id === "point-buy"
-									? { str: 8, dex: 8, con: 8, int: 8, wis: 8, cha: 8 }
-									: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+								baseAbilities: blank,
 								rolledScores: [],
 							});
 							ctx.rerender();
@@ -1299,7 +1330,8 @@ function standardArrayEditor(ctx, method) {
 			return field(a.name,
 				el("select.assign-select", {
 					onchange: (e) => {
-						const val = e.target.value === "" ? 10 : Number(e.target.value);
+						// "" is the "—" option: unassigned, not a score of 10.
+						const val = e.target.value === "" ? null : Number(e.target.value);
 						session.update((c) => ({
 							...c,
 							baseAbilities: { ...c.baseAbilities, [a.id]: val },
@@ -1897,6 +1929,19 @@ function itemCatalogue(ctx) {
 	const view = itemCatalogue.view ??= { category: "gear", query: "", limit: 60 };
 
 	const host = el("div.catalogue");
+	const catsHost = el("div.catalogue__cats");
+	const summaryEl = el("p.catalogue__summary");
+	const resultsHost = el("div.catalogue__results");
+
+	// Created once and never replaced. Rebuilding it on each keystroke stole the
+	// caret, and on a phone it closed the keyboard too.
+	const searchBox = el("input.search-input", {
+		type: "search",
+		value: view.query,
+		oninput: debounce((e) => { view.query = e.target.value; view.limit = 60; build(); }, 180),
+	});
+
+	host.replaceChildren(catsHost, searchBox, summaryEl, resultsHost);
 
 	const add = (item) => {
 		session.update((c) => ({
@@ -1939,41 +1984,35 @@ function itemCatalogue(ctx) {
 			if (e.itemId) carried.set(e.itemId, (carried.get(e.itemId) ?? 0) + (e.quantity ?? 1));
 		}
 
-		host.replaceChildren(...[
-			el("div.catalogue__cats", {}, [
+		catsHost.replaceChildren(
+			el("button.catalogue__cat", {
+				type: "button",
+				class: view.category === "all" ? "is-on" : "",
+				onclick: () => { view.category = "all"; view.limit = 60; build(); },
+			}, [
+				el("span", { text: "Everything" }),
+				el("span.catalogue__count", { text: pool.length }),
+			]),
+			...categories.map((k) =>
 				el("button.catalogue__cat", {
 					type: "button",
-					class: view.category === "all" ? "is-on" : "",
-					onclick: () => { view.category = "all"; view.limit = 60; build(); },
+					class: view.category === k ? "is-on" : "",
+					onclick: () => { view.category = k; view.limit = 60; build(); },
 				}, [
-					el("span", { text: "Everything" }),
-					el("span.catalogue__count", { text: pool.length }),
+					el("span", { text: LABELS[k] ?? k }),
+					el("span.catalogue__count", { text: counts.get(k) }),
 				]),
-				...categories.map((k) =>
-					el("button.catalogue__cat", {
-						type: "button",
-						class: view.category === k ? "is-on" : "",
-						onclick: () => { view.category = k; view.limit = 60; build(); },
-					}, [
-						el("span", { text: LABELS[k] ?? k }),
-						el("span.catalogue__count", { text: counts.get(k) }),
-					]),
-				),
-			]),
+			),
+		);
 
-			el("input.search-input", {
-				type: "search",
-				value: view.query,
-				placeholder: `Search ${view.category === "all" ? "everything" : (LABELS[view.category] ?? view.category).toLowerCase()}…`,
-				oninput: debounce((e) => { view.query = e.target.value; view.limit = 60; build(); }, 180),
-			}),
+		// Only the placeholder changes, so the element itself survives.
+		searchBox.placeholder = `Search ${view.category === "all" ? "everything" : (LABELS[view.category] ?? view.category).toLowerCase()}…`;
 
-			el("p.catalogue__summary", {
-				text: matches.length > shown.length
-					? `${matches.length} items, showing ${shown.length}`
-					: `${matches.length} item${matches.length === 1 ? "" : "s"}`,
-			}),
+		summaryEl.textContent = matches.length > shown.length
+			? `${matches.length} items, showing ${shown.length}`
+			: `${matches.length} item${matches.length === 1 ? "" : "s"}`;
 
+		resultsHost.replaceChildren(...[
 			shown.length
 				? el("div.catalogue__grid", {}, shown.map((item) => {
 					const have = carried.get(item.id) ?? 0;

@@ -1397,7 +1397,11 @@ div.timeline__row {
 	.creator {
 		--bg: #fff; --panel: #fff; --panel-2: #fff;
 		--ink: #000; --ink-dim: #444; --blue: #000; --yellow: #000; --line: #999;
-		color: #000; font-size: 10pt;
+		color: #000;
+		/* 8.5pt is the size at which a level 5 character's sheet lands on one
+		   page. Below that it stops being readable across a table. */
+		font-size: 8.5pt;
+		line-height: 1.25;
 	}
 	.creator-shell { max-width: none; padding: 0; }
 
@@ -1410,10 +1414,44 @@ div.timeline__row {
 	.spell-link { border-bottom: none; color: #000; }
 	.sheet__header { border-bottom: 2px solid #000; }
 
-	/* Features print expanded, since paper has no disclosure triangles. */
-	.feature-detail[open] .rules-text,
-	.feature-detail .rules-text { display: block !important; }
+	/* Features print as a LIST, not as their full text.
+	   Printing every feature's rules expanded is what pushed the sheet onto a
+	   third page: the point of the paper copy is the numbers you reach for
+	   mid-turn, and the prose is a tap away on the screen. */
+	.feature-detail .rules-text,
+	.feature-detail .feature-detail__body > .btn-row,
+	.feature-detail .timeline__picks .info-btn { display: none !important; }
 	.feature-detail { break-inside: avoid; }
+	.feature-detail > summary { list-style: none; padding: 1px 0; }
+	.feature-detail > summary::-webkit-details-marker { display: none; }
+	.feature-detail__name { font-weight: 700; }
+	.feature-detail__source { color: #444; font-size: 0.9em; }
+	.timeline__group { break-inside: avoid; }
+	.timeline__rows { gap: 0 !important; }
+
+	/* Derived explanations, not sheet content. */
+	.effects-block, .sheet__note--derived { display: none !important; }
+
+	/* Tighten everything: the sheet has to fit the page, not fill it. */
+	.sheet-box__body { padding: 4px 6px; }
+	.sheet-box__head { padding: 2px 6px; }
+	.sheet-box__title { font-size: 0.72em; }
+	.line-list__row { padding: 0; line-height: 1.3; }
+	.sheet__grid { gap: 5px; }
+	.ability-grid { gap: 3px; }
+	.ability-cell { padding: 2px; }
+	.big-stat { padding: 3px; }
+	.combat-grid { gap: 4px; }
+	.feature-block, .timeline__row { margin: 0; }
+	.chip, .prop-chip { padding: 0 3px; font-size: 0.85em; }
+	.sheet__header { padding-bottom: 4px; margin-bottom: 6px; }
+	.sheet__meta, .sheet__subtitle { font-size: 0.85em; }
+
+	/* Each level becomes one line of names; the interactive rows are hidden. */
+	.timeline__group { display: flex; gap: 6px; align-items: baseline; break-inside: avoid; }
+	.timeline__level { min-width: 5.5em; font-size: 0.8em; font-weight: 700; }
+	.timeline__rows { display: none !important; }
+	.timeline__print { display: block !important; }
 	.statblock { border: 1px solid #000; break-inside: avoid; }
 	.sb-abilities { border-block-color: #000; }
 
@@ -1448,7 +1486,9 @@ div.timeline__row {
 	.pip.is-used { background: #000 !important; border-color: #000; }
 	.resource-row__recharge { border-color: #999; color: #000; }
 	.dice-popover { display: none !important; }
-	@page { margin: 12mm; }
+	/* Death saves and rest buttons are screen affordances. */
+	.rest-buttons, .hp-bar { display: none !important; }
+	@page { margin: 10mm; }
 }
 
 /* ---- equipment actions ------------------------------------------- *
@@ -1863,3 +1903,122 @@ div.timeline__row {
 .buy-dialog__purse { margin: 10px 0; font-size: 0.9rem; }
 .buy-dialog__purse strong { color: var(--yellow); }
 .buy-dialog__short { color: var(--red); font-weight: 700; }
+
+/* ==========================================================================
+   Phones
+   --------------------------------------------------------------------------
+   One codebase, but below 640px the layout is genuinely different rather than
+   a squeezed desktop: single column throughout, modals that fill the screen,
+   and the wizard's Back/Next pinned to the bottom where a thumb reaches.
+
+   Two rules here are not cosmetic:
+
+   - Inputs are forced to 16px. Below that, iOS Safari zooms the page on focus
+     and does not zoom back out, which makes every text field a trap.
+   - Touch targets are enlarged under (pointer: coarse) rather than by width,
+     so a small laptop window keeps the tighter desktop sizing while an actual
+     finger gets something it can hit.
+   ========================================================================== */
+
+@media (max-width: 640px) {
+	.creator-shell { padding: 8px; }
+
+	/* Nested scroll panes are miserable on a phone: let the page scroll. */
+	.wizard__main { max-height: none; overflow-y: visible; border-width: 1px; padding: 12px; }
+	.wizard__body { gap: 16px; }
+
+	/* The step bar scrolls sideways and keeps the current step in view. */
+	.step-nav { gap: 6px; padding-bottom: 6px; scroll-snap-type: x proximity; }
+	.step-nav__item { scroll-snap-align: start; }
+
+	/* Back / Next where a thumb is, not at the end of a long scroll. */
+	.wizard__footer {
+		position: sticky; bottom: 0; z-index: 20;
+		margin: 0 -8px -8px; padding: 10px 12px;
+		background: var(--bg); border-top: 2px solid var(--line);
+	}
+	.wizard__progress { font-size: 0.75rem; }
+
+	/* Everything that was a grid becomes a list. */
+	.roster__grid,
+	.catalogue__grid,
+	.result-list,
+	.item-builder__grid,
+	.sell-dialog__grid { grid-template-columns: 1fr; }
+	.choice-list { grid-template-columns: 1fr; }
+
+	/* The sheet reads top to bottom. */
+	.sheet__grid { grid-template-columns: 1fr; gap: 10px; }
+	.sheet__header { flex-direction: column; align-items: stretch; gap: 10px; }
+	.sheet__actions { justify-content: stretch; }
+	.sheet__actions .btn { flex: 1; }
+
+	.compendium__head { flex-direction: column; }
+	.compendium__controls { flex-direction: column; align-items: stretch; }
+	.compendium__tab { flex: 1; padding: 10px 8px; text-align: center; }
+
+	.purse { gap: 6px; }
+	.purse__total { margin-left: 0; width: 100%; }
+
+	.hp-row--head, .hp-row--foot { gap: 6px; }
+	.rest-buttons { flex: 1; }
+	.rest-buttons .btn { flex: 1; }
+
+	/* Modals fill the screen. A centred 84vh card with a backdrop wastes the
+	   space a phone does not have. */
+	.modal-overlay { padding: 0; }
+	.modal {
+		max-width: none; width: 100%; max-height: 100%; height: 100%;
+		border-width: 0; border-top: 3px solid var(--blue); border-radius: 0;
+	}
+	.modal__head {
+		position: sticky; top: 0; z-index: 2;
+		background: var(--panel); padding: 12px;
+	}
+	.modal__close { padding: 8px 14px; }
+	/* Stacked windows cannot offset on a phone; they simply cover each other. */
+	.modal { transform: none !important; }
+}
+
+/* Anything driven by a finger rather than a cursor. */
+@media (pointer: coarse) {
+	/* 16px is the threshold below which iOS zooms in on focus. */
+	.creator input[type="text"], .creator input[type="number"],
+	.creator input[type="search"], .creator select, .creator textarea {
+		font-size: 16px;
+	}
+
+	.creator .btn, .step-nav__item, .compendium__tab, .catalogue__cat,
+	.facet__chip, .toggle-btn, .group-choice__btn, .mode-switch__btn,
+	.page-tabs__btn { min-height: 40px; }
+
+	.info-btn { width: 28px; height: 28px; font-size: 0.9rem; }
+
+	/* Boxes you tick during play: big enough to hit without zooming. */
+	.pip { width: 26px; height: 26px; }
+	.slot-pip { width: 26px; height: 26px; }
+
+	.hp-adjust__btn { width: 34px; height: 34px; font-size: 1.1rem; }
+	.creator input.hp-adjust__amount { width: 3em; font-size: 16px; }
+	.creator input.hp-temp__input { width: 2.4em; font-size: 16px; }
+	.creator input.hp-readout__current { font-size: 2.5rem; }
+
+	.inventory__act, .catalogue__buy, .link-btn { min-height: 34px; padding: 6px 10px; }
+	.item-list__acts { gap: 10px; }
+	.lang-chip__remove { min-width: 28px; min-height: 28px; }
+
+	/* Hover styling never un-sticks on touch, so do not rely on it. */
+	.pick-card:hover { border-color: var(--line); }
+	.pick-card.is-selected { border-color: var(--blue); }
+}
+
+/* ---- install / offline ------------------------------------------- */
+.install-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.install-note { font-size: 0.78rem; margin: 0 0 8px; max-width: 60ch; }
+@media (max-width: 640px) {
+	.install-row { flex-direction: column; }
+	.install-row .btn { width: 100%; }
+}
+
+/* Content that exists only on paper. The print block turns these on. */
+.print-only { display: none; }
