@@ -214,7 +214,16 @@ export function toast(message) {
 }
 
 /** Checkbox / radio list where the caller controls the selection limit. */
-export function choiceList({ options, selected, max = 1, onChange, disabledIds = new Set(), onInfo }) {
+export function choiceList({
+	options, selected, max = 1, onChange,
+	disabledIds = new Set(),
+	// Why an option is locked. It defaults to the original meaning -- you have
+	// it already -- but a prerequisite is a different reason, and a list of
+	// invocations saying "already have" next to "Needs Warlock level 5" reads
+	// as a contradiction.
+	lockLabel = "already have",
+	onInfo,
+}) {
 	const chosen = new Set(selected ?? []);
 	const single = max === 1;
 
@@ -243,9 +252,13 @@ export function choiceList({ options, selected, max = 1, onChange, disabledIds =
 				}),
 				el("span.choice__body", {}, [
 					el("span.choice__label", { text: opt.label }),
+					// Why it is unavailable, kept separate from the description so a
+					// locked option still explains what it DOES. Planning ahead is
+					// most of the reason to look at a list you cannot pick from yet.
+					opt.note && el("span.choice__note", { text: opt.note }),
 					opt.hint && el("span.choice__hint", { text: opt.hint }),
-				]),
-				locked && el("span.choice__lock", { text: "already have" }),
+				].filter(Boolean)),
+				locked && el("span.choice__lock", { text: opt.lockLabel ?? lockLabel }),
 				// Sits beside the option it explains.
 				onInfo && infoButton(() => onInfo(opt), opt.label),
 			]);

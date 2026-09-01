@@ -11,6 +11,7 @@ import { renderSheet } from "./sheet.js";
 import { renderSpellSheet } from "./spellsheet.js";
 import { compendiumScreen } from "./compendium.js";
 import { registerServiceWorker, installControls } from "./install.js";
+import { shareDialog, incomingPayload, offerIncoming } from "./share.js";
 import { installGlossary } from "./glossary.js";
 import { installDiceRoller } from "./dice.js";
 import { asiFeatOptions, featOptionsEditor, pendingSummary } from "./feats.js";
@@ -65,6 +66,10 @@ registerServiceWorker();
 	installDiceRoller();
 
 	showRoster();
+
+	// Someone opened a shared link: offer it rather than importing silently.
+	const shared = incomingPayload();
+	if (shared) await offerIncoming(shared, { onImported: () => showRoster() });
 })();
 
 /* ------------------------------------------------------------------ *
@@ -169,6 +174,10 @@ function rosterCard(char) {
 			el("button.icon-btn", {
 				type: "button", text: "Copy", title: "Duplicate",
 				onclick: () => { state.duplicateCharacter(char.id); showRoster(); },
+			}),
+			el("button.icon-btn", {
+				type: "button", text: "Share", title: "Copy a link that contains this character",
+				onclick: () => shareDialog(char),
 			}),
 			el("button.icon-btn", {
 				type: "button", text: "Save", title: "Export JSON",

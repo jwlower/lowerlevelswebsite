@@ -311,21 +311,43 @@
 .level-input { max-width: 90px; }
 .level-row__note { font-size: 0.85rem; color: var(--ink-dim); }
 
-.pointbuy-row {
-	display: flex; align-items: center; gap: 10px;
-	background: var(--panel-2); border: 1px solid var(--line);
-	border-radius: var(--radius); padding: 8px 10px;
+/* Wide enough for a label, a stepper and a cost without crushing any of
+   them. Below this the columns drop to one per row rather than overflowing. */
+.pointbuy-grid {
+	display: grid; gap: 8px;
+	grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
 }
-.pointbuy-row__label { flex: 1; font-size: 0.88rem; }
-.pointbuy-row__cost { font-size: 0.75rem; color: var(--ink-dim); min-width: 48px; text-align: right; }
-.stepper { display: flex; align-items: center; gap: 6px; }
+.pointbuy-row {
+	display: flex; align-items: center; gap: 8px;
+	background: var(--panel-2); border: 1px solid var(--line);
+	border-radius: var(--radius); padding: 6px 8px;
+	/* Nothing here may spill onto the row beside it. */
+	overflow: hidden;
+}
+/* The label is the only part allowed to give way; min-width:0 is what lets a
+   flex item shrink below its content at all. */
+.pointbuy-row__label {
+	flex: 1 1 auto; min-width: 0; font-size: 0.86rem;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pointbuy-row__cost {
+	flex: none; font-size: 0.72rem; color: var(--ink-dim);
+	min-width: 3.4em; text-align: right; font-variant-numeric: tabular-nums;
+}
+.stepper { flex: none; display: flex; align-items: center; gap: 4px; }
 .stepper__btn {
+	flex: none;
 	width: 28px; height: 28px; background: var(--panel);
+	display: flex; align-items: center; justify-content: center;
+	padding: 0;
 	border: 1px solid var(--blue); color: var(--ink);
 	border-radius: var(--radius); cursor: pointer; font-size: 1rem; line-height: 1;
 }
 .stepper__btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.stepper__value { min-width: 26px; text-align: center; font-weight: 700; }
+.stepper__value {
+	flex: none; min-width: 2ch; text-align: center; font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
 
 .ability-summary {
 	display: grid; gap: 8px;
@@ -1999,6 +2021,9 @@ div.timeline__row {
 	.slot-pip { width: 26px; height: 26px; }
 
 	.hp-adjust__btn { width: 34px; height: 34px; font-size: 1.1rem; }
+	/* Point buy is all stepper taps, so these need finger-sized targets too. */
+	.stepper__btn { width: 36px; height: 36px; font-size: 1.15rem; }
+	.stepper__value { min-width: 2.4ch; font-size: 1rem; }
 	.creator input.hp-adjust__amount { width: 3em; font-size: 16px; }
 	.creator input.hp-temp__input { width: 2.4em; font-size: 16px; }
 	.creator input.hp-readout__current { font-size: 2.5rem; }
@@ -2022,3 +2047,43 @@ div.timeline__row {
 
 /* Content that exists only on paper. The print block turns these on. */
 .print-only { display: none; }
+
+/* A generated sentence explaining how a piece of armour works. */
+.item-armour-note {
+	margin: 0 0 10px; padding: 8px 10px;
+	background: var(--panel-2); border-left: 2px solid var(--blue);
+	border-radius: var(--radius);
+	font-size: 0.85rem; line-height: 1.5;
+}
+
+/* ---- sharing a character as a link -------------------------------- */
+.share-dialog { display: flex; flex-direction: column; gap: 10px; }
+.creator input.share-dialog__link {
+	width: 100%; font-family: ui-monospace, Consolas, monospace;
+	font-size: 0.72rem; padding: 8px;
+}
+.share-dialog__size { margin: 0; font-size: 0.75rem; color: var(--ink-dim); }
+.share-dialog__size.is-warn { color: var(--yellow); }
+.share-import__name { margin: 0 0 4px; }
+
+/* ---- locked choices stay readable -------------------------------- *
+   A greyed row still has to be legible: the reason it is locked, what it
+   does, and the "?" that opens the full text are all things you read while
+   planning several levels ahead. */
+.choice__note {
+	font-size: 0.72rem; font-weight: 700; color: var(--yellow);
+	margin-bottom: 1px;
+}
+.choice.is-locked, .choice.is-disabled { opacity: 1; }
+/* Dim the label and description rather than the whole row, so the
+   requirement and the info button keep their contrast. */
+.choice.is-locked .choice__label,
+.choice.is-disabled .choice__label { color: var(--ink-dim); }
+.choice.is-locked .choice__hint,
+.choice.is-disabled .choice__hint { opacity: 0.7; }
+.choice.is-locked input,
+.choice.is-disabled input { opacity: 0.4; }
+.choice.is-locked { border-style: dashed; }
+.choice.is-locked .choice__lock { color: var(--ink-dim); }
+/* The "?" is the way into a locked option, so it must never look disabled. */
+.choice.is-locked .info-btn, .choice.is-disabled .info-btn { opacity: 1; }

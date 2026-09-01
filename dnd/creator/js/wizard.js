@@ -401,7 +401,25 @@ function optionalFeaturePicker(ctx, prog, count, categories) {
 			const wanted = categories.map((c) => c.toLowerCase());
 			options = filterEntries(data, pickerOpts(char))
 				.filter((f) => (f.rawTypes ?? []).some((t) => wanted.includes(String(t).toLowerCase())))
-				.map((f) => ({ id: f.name, label: f.name, hint: f.blurb, html: f.html }));
+				.map((f) => {
+					const check = checkOptionalFeaturePrereq(char, f);
+					return {
+						id: f.name,
+						label: f.name,
+						// The requirement and the description are both shown: knowing
+						// an invocation needs level 12 is only useful alongside knowing
+						// what it does, which is how you decide to aim for it.
+						note: check.ok
+							? (check.unverified.length ? `Check: ${check.unverified.join("; ")}` : null)
+							: `Needs ${check.unmet.join(", ")}`,
+						hint: f.blurb,
+						html: f.html,
+						locked: !check.ok,
+					};
+				})
+				// Available first, then the locked ones, each alphabetically: the
+				// list still shows everything, so you can see what is coming.
+				.sort((a, b) => (a.locked === b.locked ? a.label.localeCompare(b.label) : (a.locked ? 1 : -1)));
 		}
 
 		if (!options.length) {
@@ -411,11 +429,17 @@ function optionalFeaturePicker(ctx, prog, count, categories) {
 
 		const picked = (char.optionalFeaturePicks ?? []).filter((n) => options.some((o) => o.id === n));
 
+		const lockedIds = new Set(options.filter((o) => o.locked).map((o) => o.id));
+
 		container.replaceChildren(
 			choiceList({
 				options,
 				selected: picked,
 				max: count,
+				// Shown greyed with the reason, never hidden: seeing that Chains of
+				// Carceri wants level 15 is the useful part.
+				disabledIds: new Set([...lockedIds].filter((id) => !picked.includes(id))),
+				lockLabel: "locked",
 				onChange: (names) => {
 					const others = (char.optionalFeaturePicks ?? []).filter(
 						(n) => !options.some((o) => o.id === n),
@@ -431,6 +455,71 @@ function optionalFeaturePicker(ctx, prog, count, categories) {
 
 	return container;
 }
+
+/**
+ * Whether a character meets an optional feature's prerequisites, and why not.
+ *
+ * Eldritch invocations are the reason this exists: over half of them are gated
+ * on a Warlock level, a Pact Boon, or knowing a particular spell, and offering
+ * all eighty-two as equally available lets a level 1 Warlock pick Chains of
+ * Carceri, which wants level 15 and Pact of the Chain.
+ *
+ * The alternatives are OR-ed, matching how the books read ("Level 5 and Pact of
+ * the Blade" is one alternative; a feature with two alternatives needs either).
+ *
+ * Where a requirement cannot be checked from the data -- "a Warlock cantrip that
+ * deals damage" is prose, not a queryable property -- it is reported as
+ * unverifiable rather than silently passed or silently blocked. The option stays
+ * selectable and the note says what to check.
+ */
+function checkOptionalFeaturePrereq(char, feature) {
+	const alternatives = feature.prerequisites;
+	if (!alternatives?.length) return { ok: true, unmet: [], unverified: [] };
+
+	const classLevel = (name) => {
+		const entry = (char.classes ?? []).find((c) => getClass(c.classId)?.name === name);
+		return entry?.levels ?? 0;
+	};
+	const picks = new Set((char.optionalFeaturePicks ?? []).map((n) => n.toLowerCase()));
+	const knownSpells = new Set(
+		[...rules.allChosenSpells(char), ...rules.grantedSpells(char).map((g) => g.id)]
+			.map((id) => String(id).split("--")[0]),
+	);
+
+	let best = null;
+	for (const alt of alternatives) {
+		const unmet = [];
+		const unverified = [];
+
+		if (alt.level) {
+			const have = alt.levelClass ? classLevel(alt.levelClass) : rules.totalLevel(char);
+			if (have < alt.level) {
+				unmet.push(`${alt.levelClass ?? "Character"} level ${alt.level} (you have ${have})`);
+			}
+		}
+		// A Pact Boon is itself an optional feature, so both spellings check the
+		// same list: 2014 says pact: "Tome", 2024 says "Pact of the Tome".
+		if (alt.pact && !picks.has(`pact of the ${alt.pact.toLowerCase()}`)) {
+			unmet.push(`Pact of the ${alt.pact}`);
+		}
+		for (const name of alt.optionalFeatures ?? []) {
+			if (!picks.has(name.toLowerCase())) unmet.push(name);
+		}
+		for (const spell of alt.spells ?? []) {
+			if (spell.describe) { unverified.push(spell.describe); continue; }
+			if (!knownSpells.has(slugish(spell.name))) unmet.push(spell.name);
+		}
+		if (alt.otherText) unverified.push(alt.otherText);
+
+		const score = unmet.length;
+		if (!best || score < best.unmet.length) best = { ok: score === 0, unmet, unverified };
+		if (score === 0) break;
+	}
+	return best ?? { ok: true, unmet: [], unverified: [] };
+}
+
+/** "Eldritch Blast" -> "eldritch-blast", to match a spell id's first segment. */
+const slugish = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 function showClassDetail(cls) {
 	const body = el("div", {}, [
@@ -1362,9 +1451,13 @@ function pointBuyEditor(ctx, method) {
 	);
 	const left = budget - spent;
 
+	// Its own grid, not the shared assign-grid: these rows carry a label, a
+	// three-part stepper and a cost, which needs about 230px. In the shared
+	// 150px columns the stepper and the cost overflowed the row and printed on
+	// top of the neighbouring one.
 	return section("Point buy",
 		`${left} of ${budget} points remaining. Scores run 8 to 15 before racial or background increases.`,
-		el("div.assign-grid", {}, abilities.map((a) => {
+		el("div.pointbuy-grid", {}, abilities.map((a) => {
 			const score = char.baseAbilities?.[a.id] ?? 8;
 			const canInc = score < (method.max ?? 15) && (cost[String(score + 1)] - cost[String(score)]) <= left;
 			const canDec = score > (method.min ?? 8);

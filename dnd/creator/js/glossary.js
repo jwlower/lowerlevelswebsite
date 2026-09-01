@@ -261,6 +261,60 @@ function renderEntry(entry, kind, tag) {
 	].filter(Boolean));
 }
 
+/**
+ * How a piece of armour or a shield actually works, in a sentence.
+ *
+ * The books put this in the armour table's surrounding rules rather than on each
+ * item, so the extracted entries carry the numbers and no prose at all -- a
+ * Chain Mail popover showed "AC 16" and nothing about Dexterity not applying.
+ *
+ * Generating the sentence from the numbers is better than copying the prose
+ * anyway: it says what THIS item does, including the Dexterity cap and the
+ * Strength requirement, rather than describing a category.
+ */
+const ARMOR_KINDS = {
+	LA: {
+		name: "Light armour",
+		ac: (ac) => `Armour Class ${ac} + your Dexterity modifier.`,
+		don: "1 minute to don, 1 minute to doff.",
+	},
+	MA: {
+		name: "Medium armour",
+		ac: (ac) => `Armour Class ${ac} + your Dexterity modifier, to a maximum of +2.`,
+		don: "5 minutes to don, 1 minute to doff.",
+	},
+	HA: {
+		name: "Heavy armour",
+		ac: (ac) => `Armour Class ${ac}. Your Dexterity modifier does not apply.`,
+		don: "10 minutes to don, 5 minutes to doff.",
+	},
+};
+
+export function describeArmor(item) {
+	if (!item) return null;
+
+	if (item.type === "S") {
+		return [
+			`A shield adds ${item.ac ?? 2} to your Armour Class while you hold it.`,
+			"You can benefit from only one shield at a time, and holding one takes a hand.",
+			"Takes an action to don or doff.",
+		].join(" ");
+	}
+
+	const kind = ARMOR_KINDS[item.type];
+	if (!kind || !item.armor) return null;
+
+	const parts = [`${kind.name}. ${kind.ac(item.ac ?? 10)}`];
+	if (item.strengthRequirement) {
+		parts.push(`Requires Strength ${item.strengthRequirement}; without it your speed drops by 10 feet.`);
+	}
+	if (item.stealthDisadvantage) {
+		parts.push("You have Disadvantage on Dexterity (Stealth) checks while wearing it.");
+	}
+	parts.push(kind.don);
+	return parts.join(" ");
+}
+
 function itemStats(item) {
 	const rows = [
 		["Cost", item.costGp != null ? `${item.costGp} gp` : null],
@@ -274,9 +328,12 @@ function itemStats(item) {
 	].filter(([, v]) => v != null && v !== "");
 
 	const chips = propertyChips(item.properties, item.mastery, item.edition);
-	if (!rows.length && !chips) return null;
+	const armour = describeArmor(item);
+	if (!rows.length && !chips && !armour) return null;
 
-	return el("div.sb-core", {}, [
+	return el("div", {}, [
+		armour && el("p.item-armour-note", { text: armour }),
+		el("div.sb-core", {}, [
 		...rows.map(([label, value]) =>
 			el("div.sb-line", {}, [
 				el("span.sb-line__label", { text: label }),
@@ -287,6 +344,7 @@ function itemStats(item) {
 			el("span.sb-line__label", { text: "Properties" }),
 			el("span.sb-line__value", {}, [chips]),
 		]),
+		].filter(Boolean)),
 	].filter(Boolean));
 }
 

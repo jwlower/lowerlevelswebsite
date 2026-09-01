@@ -1091,6 +1091,44 @@ function extractFeats() {
 }
 
 /** Prerequisites arrive as structured objects; render them to a readable line. */
+/**
+ * The same prerequisites, structured so the app can evaluate them.
+ *
+ * Each entry of the returned array is one ALTERNATIVE -- meeting any single one
+ * is enough, which is how 5etools nests them. Only the parts an invocation
+ * actually uses are modelled; anything else stays prose, and the UI says it
+ * cannot verify that rather than pretending to.
+ */
+function structuredPrereq(prereq) {
+	const out = [];
+	for (const p of Array.isArray(prereq) ? prereq : [prereq]) {
+		if (!p || typeof p !== "object") continue;
+
+		const alt = compact({
+			level: p.level ? (typeof p.level === "object" ? p.level.level : p.level) : undefined,
+			levelClass: typeof p.level === "object" ? p.level.class?.name : undefined,
+			pact: p.pact ? titleCase(p.pact) : undefined,
+			// A named spell, or a filter ("a Warlock cantrip that deals damage")
+			// that cannot be checked from the data and is reported as such.
+			spells: p.spell
+				? [].concat(p.spell).map((sp) => (typeof sp === "string"
+					? { name: titleCase(sp.split("#")[0]) }
+					: { describe: renderPlain(sp.entrySummary ?? sp.entry ?? "a spell") }))
+				: undefined,
+			optionalFeatures: p.optionalfeature
+				? [].concat(p.optionalfeature).map((x) => titleCase(String(x).split("|")[0]))
+				: undefined,
+			// Everything else is left as prose for the reader.
+			otherText: (p.other || p.otherSummary?.entry)
+				? renderPlain(p.otherSummary?.entry ?? p.other)
+				: undefined,
+		});
+
+		if (Object.keys(alt).length) out.push(alt);
+	}
+	return out.length ? out : undefined;
+}
+
 function renderPrereq(prereq) {
 	const parts = [];
 	for (const p of Array.isArray(prereq) ? prereq : [prereq]) {
@@ -1113,6 +1151,19 @@ function renderPrereq(prereq) {
 		if (p.race) bits.push(uniq(p.race.map((r) => titleCase(r.name))).join(" or "));
 		if (p.background) bits.push(uniq(p.background.map((b) => titleCase(b.name ?? b))).join(" or "));
 		if (p.feat) bits.push(uniq(p.feat.map((x) => titleCase(String(x).split("|")[0]))).join(" or "));
+		// Eldritch invocations hang off these three, and all three were missing:
+		// a 2014 invocation gated on Pact of the Tome rendered as nothing at all.
+		if (p.pact) bits.push(`Pact of the ${titleCase(p.pact)}`);
+		if (p.spell) {
+			bits.push(uniq([].concat(p.spell).map((sp) => (typeof sp === "string"
+				// "eldritch blast#c" -- the suffix marks it as a cantrip.
+				? titleCase(sp.split("#")[0])
+				: renderPlain(sp.entrySummary ?? sp.entry ?? "a spell")))).join(" or "));
+		}
+		if (p.optionalfeature) {
+			bits.push(uniq([].concat(p.optionalfeature)
+				.map((x) => titleCase(String(x).split("|")[0]))).join(" or "));
+		}
 		if (p.otherSummary?.entry) bits.push(renderPlain(p.otherSummary.entry));
 		else if (p.other) bits.push(renderPlain(p.other));
 		if (bits.length) parts.push(bits.join(", "));
@@ -1144,6 +1195,8 @@ function extractOptionalFeatures() {
 			featureTypes: uniq((o.featureType ?? []).map((t) => TYPE[t] ?? slug(t))),
 			rawTypes: o.featureType,
 			prerequisite: o.prerequisite ? renderPrereq(o.prerequisite) : null,
+			// Structured alternatives, for greying out what cannot be taken yet.
+			prerequisites: o.prerequisite ? structuredPrereq(o.prerequisite) : undefined,
 			blurb: blurbFrom(blocks),
 			html: blocks.map(blockToHtml).join(""),
 		});
