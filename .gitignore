@@ -150,3 +150,6 @@ dist
 # See dnd/creator/data/README.md.
 # ---------------------------------------------------------------------------
 tools/.certs/
+
+# DM files from dnd/campaign-calendar.html hold campaign secrets
+*DM-ONLY*.json

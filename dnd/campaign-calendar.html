@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Campaign Calendar | D&amp;D | Lower Levels</title>
+<meta name="description" content="A free Forgotten Realms campaign calendar for DMs. Keep secret notes, preview what players see, and share a player version.">
+<!-- Everything is saved in the visitor's own browser (localStorage). There is no
+     server. A player version is made by playerCopy(), which is the only path to
+     the preview, the player file and the player link. Keep it that way: anything
+     that skips it could leak DM notes. The player file is the same format as
+     dnd/chult-calendar.json. -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;700&family=Cinzel:wght@700&family=Crimson+Pro:wght@400;600;700&family=Metamorphous&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ecdcb4,#231811);--cell:light-dark(#f4e9cb,#33251a);--band:light-dark(#dfc895,#3f2e1f);--panel:light-dark(#f8efd6,#2d2017);--ink:light-dark(#26180d,#f0e2c2);--soft:light-dark(#5b4128,#cdb48a);--hot:light-dark(#7a1c12,#e59a78);--onhot:light-dark(#fbeed0,#2a0f08);--leaf:light-dark(#4a2c18,#d9b26a);--onleaf:light-dark(#fbeed0,#24160c);--line:light-dark(#a07c4b,#6d5234)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 "Crimson Pro",Georgia,serif;overflow-x:clip;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27300%27%20height%3D%27300%27%3E%3Cfilter%20id%3D%27n%27%20x%3D%270%27%20y%3D%270%27%20width%3D%271%27%20height%3D%271%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.01333%20.02%27%20numOctaves%3D%274%27%20stitchTiles%3D%27stitch%27/%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.42%200%200%200%200%20.26%200%200%200%200%20.1%20.4%200%200%200%20-.12%27/%3E%3C/filter%3E%3Crect%20width%3D%27300%27%20height%3D%27300%27%20filter%3D%27url%28%23n%29%27/%3E%3C/svg%3E")}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:700;color:var(--hot);line-height:1.05;margin:0}
+button,input,select,textarea{font-family:Cabin,"Gill Sans",sans-serif;font-size:16px;color:var(--ink)}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);border-radius:2px;padding:8px 14px;background:var(--cell)}
+button.go{background:var(--hot);color:var(--onhot);font-weight:700}
+button.leaf{background:var(--leaf);color:var(--onleaf);font-weight:700}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:2px;background:var(--panel)}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--hot)}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.site{background:#1c100a;font:500 16px Cabin,sans-serif}.site .wrap{display:flex;flex-wrap:wrap;gap:0 20px}.site a{color:#ffd45e;padding:10px 0}
+</style></head><body>
+<nav class="site" aria-label="Site"><div class="wrap"><a href="../">Lower Levels home</a><a href="./">D&amp;D 2024</a><a href="../blog/">Blog</a></div></nav>
+<style>
+header{position:relative;background:#4a2616;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27300%27%20height%3D%27300%27%3E%3Cfilter%20id%3D%27n%27%20x%3D%270%27%20y%3D%270%27%20width%3D%271%27%20height%3D%271%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.01333%20.02%27%20numOctaves%3D%274%27%20stitchTiles%3D%27stitch%27/%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.42%200%200%200%200%20.26%200%200%200%200%20.1%20.4%200%200%200%20-.12%27/%3E%3C/filter%3E%3Crect%20width%3D%27300%27%20height%3D%27300%27%20filter%3D%27url%28%23n%29%27/%3E%3C/svg%3E");border-bottom:6px solid #2a130a;padding:clamp(30px,4vw,46px) clamp(56px,9vw,120px);text-align:center;overflow:hidden}
+header::before{content:"";position:absolute;inset:14px;border:3px double #c69a45;opacity:.75}
+header .c{position:absolute;width:clamp(48px,8vw,92px);aspect-ratio:1}
+.c0{left:0;top:0}.c1{right:0;top:0;transform:scaleX(-1)}.c2{left:0;bottom:0;transform:scaleY(-1)}.c3{right:0;bottom:0;transform:scale(-1)}
+header .o{display:block;width:min(330px,80%);margin:0 auto 10px;position:relative}
+header h1{font-family:Metamorphous,Cinzel,Georgia,serif;font-weight:400;color:#efcf84;font-size:clamp(28px,4.4vw,48px);text-shadow:0 2px 0 #1f0d06;position:relative}
+header p{margin:8px 0 0;color:#f4e3b8;font-size:19px;position:relative}
+</style>
+<header><svg class="c c0" viewBox="0 0 92 92"><path d="M0 0H92Q88 22 66 24 74 46 46 46 46 74 24 66 22 88 0 92Z" fill="#8c6526"/><path d="M0 0H84Q78 15 58 17 63 38 38 38 38 63 17 58 15 78 0 84Z" fill="#c69a45"/><path d="M8 8H60Q50 14 46 28 34 30 28 46 14 50 8 60Z" fill="none" stroke="#7a5520" stroke-width="2"/><circle cx="24" cy="24" r="7" fill="#d9b25c"/><circle cx="22" cy="22" r="2.5" fill="#fbe9b0"/></svg><svg class="c c1" viewBox="0 0 92 92"><path d="M0 0H92Q88 22 66 24 74 46 46 46 46 74 24 66 22 88 0 92Z" fill="#8c6526"/><path d="M0 0H84Q78 15 58 17 63 38 38 38 38 63 17 58 15 78 0 84Z" fill="#c69a45"/><path d="M8 8H60Q50 14 46 28 34 30 28 46 14 50 8 60Z" fill="none" stroke="#7a5520" stroke-width="2"/><circle cx="24" cy="24" r="7" fill="#d9b25c"/><circle cx="22" cy="22" r="2.5" fill="#fbe9b0"/></svg><svg class="c c2" viewBox="0 0 92 92"><path d="M0 0H92Q88 22 66 24 74 46 46 46 46 74 24 66 22 88 0 92Z" fill="#8c6526"/><path d="M0 0H84Q78 15 58 17 63 38 38 38 38 63 17 58 15 78 0 84Z" fill="#c69a45"/><path d="M8 8H60Q50 14 46 28 34 30 28 46 14 50 8 60Z" fill="none" stroke="#7a5520" stroke-width="2"/><circle cx="24" cy="24" r="7" fill="#d9b25c"/><circle cx="22" cy="22" r="2.5" fill="#fbe9b0"/></svg><svg class="c c3" viewBox="0 0 92 92"><path d="M0 0H92Q88 22 66 24 74 46 46 46 46 74 24 66 22 88 0 92Z" fill="#8c6526"/><path d="M0 0H84Q78 15 58 17 63 38 38 38 38 63 17 58 15 78 0 84Z" fill="#c69a45"/><path d="M8 8H60Q50 14 46 28 34 30 28 46 14 50 8 60Z" fill="none" stroke="#7a5520" stroke-width="2"/><circle cx="24" cy="24" r="7" fill="#d9b25c"/><circle cx="22" cy="22" r="2.5" fill="#fbe9b0"/></svg>
+<svg class="o" viewBox="0 0 330 70" aria-hidden="true"><g fill="none" stroke="#c69a45" stroke-width="3" stroke-linecap="round"><path d="M112 35H26M218 35h86M112 35Q92 12 72 22T54 35Q70 50 82 44M218 35q20-23 40-13t18 13q-16 15-28 9"/></g><g fill="#c69a45"><path d="M26 35l-12-7-12 7 12 7zM304 35l12-7 12 7-12 7z"/><path d="M165 1l14 12 19-3 3 19 13 6-13 6-3 19-19-3-14 12-14-12-19 3-3-19-13-6 13-6 3-19 19 3z"/></g><circle cx="165" cy="35" r="23" fill="#5f4216"/><circle cx="165" cy="35" r="19" fill="#0f5a43"/><path d="M165 16a19 19 0 0 1 19 19H165z" fill="#2f8c69"/><path d="M165 54a19 19 0 0 1-19-19h19z" fill="#083a2b"/><ellipse cx="158" cy="26" rx="6" ry="3.5" fill="#bfe8d2"/></svg>
+<h1 id="ttl">Campaign Calendar</h1><p id="now">A Forgotten Realms calendar for you and your players</p></header>
+
+
+
+<style>
+#tools{background:var(--panel);border-bottom:1px solid var(--line);padding-block:12px}
+#tools .row{gap:8px}#tools select{width:auto;flex:1 1 180px;max-width:320px}
+.seg{display:flex}.seg button{border-radius:0}.seg button+button{border-left:0}.seg button[aria-pressed=true]{background:var(--leaf);color:var(--onleaf);font-weight:700}
+#banner{background:var(--hot);color:var(--onhot);padding:8px 0;font-weight:700}
+#save{margin:8px 0 0;font-size:16px;color:var(--soft)}
+#hello{padding-block:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:24px}
+#hello h2{font-size:26px;margin-bottom:8px}#hello p{margin:0 0 12px}
+.dm{border-left:0;background:var(--band);padding:8px 10px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}.dm b{display:block}
+.lock{font-size:14px;background:var(--hot);color:var(--onhot);border-radius:2px;padding:1px 6px;font-weight:700;white-space:nowrap}
+.d .m i.x{background:none;color:inherit;border:1px dashed currentColor;border-radius:3px;padding:0 4px}
+#help{background:#4a2616;border-top:6px double #c69a45;color:#f6e8c6;padding-block:36px}#help .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:28px}
+#help h2{color:#efcf84;font-size:24px;margin-bottom:8px}#help p{margin:0 0 10px}#help a{color:#ffd45e}
+</style>
+<section id="tools" hidden><div class="wrap"><div class="row">
+<select id="camp" aria-label="Campaign"></select>
+<div class="seg" id="seg"><button id="vDm" aria-pressed="true">DM view</button><button id="vPl" aria-pressed="false">Player preview</button></div>
+<button id="bShare" class="go">Share with players</button><button id="bBack">Save DM file</button><button id="bSet">Settings</button><button id="bOpen">Open a file</button><button id="bNew">New campaign</button>
+</div><p id="save" role="status"></p></div></section>
+<div id="banner" hidden><div class="wrap">This is exactly what your players will see.</div></div>
+<section id="hello" class="wrap" hidden>
+<div><h2>I'm the DM</h2><p>Start a calendar for your Forgotten Realms campaign. Write session notes, hide secrets, and share a player version when you're ready.</p><button class="go" id="hNew">Start a campaign</button></div>
+<div><h2>I'm a player</h2><p>Open the calendar file your DM sent you. If they sent a link instead, just click it.</p><button class="leaf" id="hOpen">Open a file</button></div>
+<div><h2>I have a DM file</h2><p>Open it to carry on where you left off, on this device or a new one.</p><button id="hBack">Open my DM file</button></div>
+</section>
+<div id="app" hidden>
+<style>
+#bar{padding-block:18px 8px}
+#bar h2{font-size:clamp(30px,4.4vw,44px)}#bar small{font-size:17px;color:var(--soft);display:block}
+#bar .mid{flex:1 1 220px}
+#months{display:flex;gap:4px;overflow-x:auto;padding:4px 0 12px}
+#months button{flex:1 0 auto;padding:6px 10px;background:none}
+#months button[aria-current=true]{background:var(--leaf);color:var(--onleaf);font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:22px;align-items:start}
+.ten{font:700 16px Cabin,sans-serif;margin:14px 0 0;padding:6px 10px;background:var(--leaf);color:var(--onleaf)}
+.g{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0;border:1px solid var(--line);border-width:0 0 1px 1px}
+.d:nth-child(even){background:var(--band)}
+.d{border-width:0 1px 0 0;border-radius:0;position:relative;min-height:92px;padding:6px;text-align:start;display:flex;flex-direction:column;gap:3px;align-items:flex-start;overflow:hidden}
+.d b{font:700 22px/1 Cinzel,Georgia,serif}
+.d .h{font-size:13px;line-height:1.1;color:var(--hot);font-weight:700;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.m{display:flex;flex-wrap:wrap;gap:3px;margin-top:auto}
+.m i{font-style:normal;font-size:13px;line-height:20px;min-width:20px;text-align:center;border-radius:10px;font-family:Cabin,sans-serif;background:var(--leaf);color:var(--onleaf);font-weight:700}
+.d[aria-pressed=true] i,.f i{background:var(--onleaf);color:var(--leaf)}.m i.s{background:var(--hot);color:var(--onhot);border-radius:3px;padding:0 4px}
+.d.n{box-shadow:inset 0 0 0 3px var(--hot)}
+.d.d[aria-pressed=true],.f.f[aria-pressed=true]{background:var(--leaf);color:var(--onleaf)}
+.d[aria-pressed=true] .h,.f[aria-pressed=true] small{color:inherit}
+.f:nth-child(n){width:100%;margin-top:12px;text-align:start;padding:14px 16px;background:var(--hot);color:var(--onhot);display:flex;gap:12px;justify-content:space-between;align-items:center}
+.f b{font:700 25px/1 Cinzel,Georgia,serif}.f small{font-size:15px;display:block}
+#day{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--hot);border-bottom:5px solid var(--hot);padding:20px;position:sticky;top:12px;scroll-margin-top:12px}
+#day h2{font-size:30px}#day h3{font-size:21px;margin:22px 0 8px;border-bottom:2px solid var(--hot);padding-bottom:4px}#day .go,#day .leaf{margin-top:8px}
+#day .hol{margin:12px 0;padding:0;list-style:none}#day .hol li{margin:8px 0}
+.tag{font-size:14px;border:1px solid currentColor;border-radius:4px;padding:0 5px;white-space:nowrap}
+.e{padding:8px 0;border-bottom:1px solid var(--line)}.e:last-child{border:0}
+.e strong{font-size:18px}.e p{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.e button{min-height:36px;padding:2px 10px;font-size:15px}
+.mut{color:var(--soft)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#day{position:static}}
+@media(max-width:600px){.g{grid-template-columns:repeat(5,minmax(0,1fr))}.d:nth-child(-n+5){border-bottom-width:1px}.d{min-height:74px}}
+</style>
+<div class="wrap">
+<div id="bar" class="row"><button id="prev" aria-label="Previous month">&larr;</button><div class="mid"><h2 id="mh"></h2><small id="ms"></small></div><button id="next" aria-label="Next month">&rarr;</button><button id="goNow" class="leaf">Go to the party's date</button></div>
+<nav id="months" aria-label="Months"></nav>
+<p id="msg" role="status" class="mut" style="margin:0"></p>
+<main><div><section id="cal" aria-label="Month"></section><svg id="sk" viewBox="0 0 700 230" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M60 200h340M90 200v-26h280v26M122 174v-28h216v28M156 146v-28h148v28M188 118V90h84v28M210 90V66h40v24M214 200V96h32v104M214 186h32M214 172h32M214 158h32M214 144h32M214 130h32M214 116h32"/><circle cx="560" cy="110" r="84"/><circle cx="560" cy="110" r="74"/><circle cx="560" cy="110" r="30"/><path d="M560 14v192M464 110h192M492 42l136 136M628 42L492 178M560 36l12 62 62 12-62 12-12 62-12-62-62-12 62-12z"/><path d="M40 212h380M60 206v12M400 206v12" stroke-dasharray="4 4"/></g></svg></div><section id="day" aria-live="polite"></section></main>
+</div>
+<style>
+#chron{padding-block:44px}#chron h2{font-size:36px;margin-bottom:12px}
+#chron .row>*{flex:1 1 200px}
+#list{margin-top:12px}#list button:nth-child(even){background:var(--band)}#list button{border-width:0 0 1px;width:100%;text-align:start;display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:14px;padding:12px 14px}
+#list p{margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#notes{background:#4a2616;border-top:6px double #c69a45;color:#f6e8c6;padding-block:40px}#notes .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:28px}
+#notes h2{color:#efcf84;font-size:24px;margin-bottom:8px}#notes p{margin:0 0 10px}#notes a{color:#ffd45e}
+@media(max-width:500px){#list button{grid-template-columns:minmax(0,1fr);gap:2px}}
+dialog{border:0;border-top:6px solid var(--hot);padding:22px;width:min(560px,calc(100vw - 24px));max-height:92vh;overflow:auto;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:#1a0d06c4}dialog h2{font-size:30px;margin-bottom:12px}
+dialog label{display:block;margin:12px 0 4px;font-weight:700}dialog .ck{display:flex;gap:10px;align-items:center;font-weight:500}
+dialog input,dialog select,dialog textarea{background:var(--cell)}
+.err{color:var(--hot);font-weight:700}
+</style>
+<style>#sk{display:block;width:100%;color:var(--soft);opacity:.38;margin-top:22px}@media(max-width:860px){#sk{display:none}}</style>
+<section id="chron" class="wrap"><h2>The chronicle so far</h2>
+<div class="row"><input id="q" type="search" aria-label="Search the chronicle" placeholder="Search notes"><select id="who" aria-label="Filter the chronicle"></select></div><div id="list"></div></section>
+</div>
+<section id="help"><div class="wrap cols">
+<div><h2>Where your notes live</h2><p>Your calendar is saved in this browser, on this device. Nothing is uploaded. Clearing your browser data deletes it, so use Save DM file after each session. That one file holds the whole campaign, and opens on any device.</p></div>
+<div><h2>Keeping secrets</h2><p>DM notes and hidden entries are removed from the player preview, the player file and the player link. Your DM file does contain them, so never send that one to players.</p></div>
+<div><h2>About the calendar</h2><p>Uses the Calendar of Harptos: twelve months of three tendays, with festivals in between. Dates follow the <a href="https://forgottenrealms.fandom.com/wiki/Calendar">Forgotten Realms Wiki</a>. The optional Chultan holidays are fan-made, adapted from <a href="https://gamenightblog.com/chult-explorers-guide/">Game Night Blog</a>.</p></div>
+</div></section>
+<footer class="legal"><div class="wrap"><p>&copy; 2026 Lower Levels Tabletop Hub</p><p>Unofficial fan content. Not affiliated with, endorsed, sponsored, or specifically approved by Wizards of the Coast. Dungeons &amp; Dragons and Wizards of the Coast are trademarks of Wizards of the Coast LLC.</p></div></footer>
+
+<style>
+dialog{border:0;border-top:6px solid var(--hot);padding:22px;width:min(600px,calc(100vw - 24px));max-height:92vh;overflow:auto;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:#1a0d06c4}dialog h2{font-size:28px;margin-bottom:12px}
+dialog label{display:block;margin:12px 0 4px;font-weight:700}dialog .ck{display:flex;gap:10px;align-items:center;font-weight:400}
+dialog input,dialog select,dialog textarea{background:var(--cell)}dialog .row{margin-top:14px}
+.err{color:var(--hot);font-weight:700;margin:10px 0 0}.err:empty{display:none}.hint{margin:4px 0;font-size:16px;color:var(--soft)}
+.legal a{color:#ffd45e}.legal{background:#1c100a;color:#d9c49a;font-size:15px;padding-block:18px}.legal p{margin:0 0 6px}
+</style>
+<dialog id="dE" aria-labelledby="eH"><form id="fE"><h2 id="eH"></h2>
+<label for="eKind">Type</label><select id="eKind"><option value="sessions">Session note or plan</option><option value="downtime">Character downtime</option><option value="holidays">Holiday, every year</option></select>
+<label for="eDate">Date</label><input id="eDate" autocomplete="off"><p class="hint">Like "4 Ches 1491" or "Greengrass 1491".</p>
+<div id="eCw"><label for="eChar">Character</label><select id="eChar"></select></div>
+<label for="eTitle">Title</label><input id="eTitle" maxlength="160">
+<label for="eBody">What players can read</label><textarea id="eBody" rows="5"></textarea>
+<label for="eDm">DM notes, never shared</label><textarea id="eDm" rows="4"></textarea>
+<div id="eWw"><label for="eWhen">Time of day, if it matters</label><select id="eWhen"></select></div>
+<label class="ck"><input type="checkbox" id="eHide">Hide this whole entry from players</label>
+<p class="err" id="eErr" role="alert"></p>
+<div class="row"><button class="go">Save</button><button type="button" data-close>Cancel</button><button type="button" id="eDel">Delete</button></div></form></dialog>
+
+<dialog id="dS" aria-labelledby="sH"><form id="fS"><h2 id="sH"></h2>
+<label for="sName">Campaign name (players see this)</label><input id="sName" maxlength="120">
+<label for="sStart">Campaign began</label><input id="sStart" autocomplete="off">
+<label for="sNow">The party is at</label><input id="sNow" autocomplete="off"><p class="hint">Dates look like "4 Ches 1491" or "Midsummer 1491".</p>
+<label for="sParty">Characters, one per line</label><textarea id="sParty" rows="5"></textarea>
+<label class="ck"><input type="checkbox" id="sFan">Show fan-made Chultan holidays</label>
+<p class="err" id="sErr" role="alert"></p>
+<div class="row"><button class="go">Save</button><button type="button" data-close>Cancel</button><button type="button" id="sDel">Delete campaign</button></div></form></dialog>
+
+<dialog id="dP" aria-labelledby="pH"><h2 id="pH">Share with players</h2><p id="pInfo"></p>
+<div class="row"><button class="go" id="pLink">Copy player link</button><button class="leaf" id="pFile">Download player file</button></div>
+<p class="hint">Players just click the link. It holds a copy of the calendar as it is now, so send a new one after each session. The file does the same job and suits long campaigns.</p>
+<p class="err" id="pErr" role="status"></p><textarea id="pOut" rows="4" readonly hidden aria-label="Player link"></textarea>
+<div class="row"><button data-close>Done</button></div></dialog>
+
+<dialog id="dI" aria-labelledby="iH"><h2 id="iH">Open a calendar</h2><p id="iInfo"></p>
+<div id="iRole"><label for="iAs">Open it as</label><select id="iAs"><option value="dm">DM: I run this campaign</option><option value="player">Player: read only</option></select></div>
+<p class="err" id="iWarn"></p>
+<div class="row"><button class="go" id="iGo">Open</button><button id="iCopy">Keep both</button><button data-close>Cancel</button></div></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden aria-label="Calendar file">
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const MO=[['Hammer','Deepwinter'],['Alturiak','The Claw of Winter'],['Ches','The Claw of Sunsets'],['Tarsakh','The Claw of Storms'],['Mirtul','The Melting'],['Kythorn','The Time of Flowers'],['Flamerule','Summertide'],['Eleasis','Highsun'],['Eleint','The Fading'],['Marpenoth','Leaffall'],['Uktar','The Rotting'],['Nightal','The Drawing Down']];
+const FE={midwinter:['Midwinter',1],greengrass:['Greengrass',4],midsummer:['Midsummer',7],shieldmeet:['Shieldmeet',7],highharvestide:['Highharvestide',9],moonfeast:['Feast of the Moon',11]};
+const YN={1488:'Dwarvenkind Reborn',1489:'the Warrior Princess',1490:"the Star Walker's Return",1491:'the Scarlet Witch',1492:'Three Ships Sailing',1493:'the Purple Dragons'};
+const span=(m,a,b)=>Array.from({length:b-a+1},(_,i)=>m+'-'+(a+i));
+const HO=[
+[['midwinter'],'Midwinter','The cold midpoint of the year, kept with feasts and renewed alliances.'],
+[['3-19'],'Spring equinox','Day and night stand level.'],
+[['greengrass'],'Greengrass','The welcome to spring, marked with flowers.'],
+[['6-20'],'Summer solstice','The longest day of the year.'],
+[['midsummer'],'Midsummer','A long night of music, feasting and romance. A storm tonight is a bad omen.'],
+[['shieldmeet'],'Shieldmeet','The extra day every fourth year, for pacts, tournaments and open council.'],
+[['9-21'],'Autumn equinox','Day and night stand level again.'],
+[['highharvestide'],'Highharvestide','The harvest feast, and the last good moment to set out before the roads turn.'],
+[['moonfeast'],'Feast of the Moon','A night for honouring the dead and telling their stories.'],
+[['12-20'],'Winter solstice','The longest night of the year.'],
+[['midwinter'],'Festival of Hard Earth','Prayers that the jungle will provide until the rains return.',1],
+[['3-20'],"Tezca's Rebirth",'Spring homage to the sun god.',1],
+[span(4,1,9),'Trickster Trials','Nine days of contests, one for each trickster god.',1],
+[['greengrass'],'Festival of the Monsoon','Dancing in the rain.',1],
+[span(5,11,19),'Waukeentide','Port Nyanzaru celebrates the goddess of trade.',1],
+[['5-13'],'Farsight','Fortunes are told in honour of Savras.',1],
+[['5-17'],'Waukeenrise','A parade, with merchant princes tossing coins to the crowd.',1],
+[['6-20'],'Firepeak','Solstice fires for the sun god.',1],
+[span(7,1,10),"Ubtao's Gifts",'Ten days recalling how Ubtao shaped Chult.',1],
+[['midsummer'],'Festival of the High Sun','Mock battles between the sun and the Night Serpent.',1],
+[['shieldmeet'],"Dendar's Sacrifice",'A wary rite held once every four years.',1],
+[['8-15'],'Katashaka','Elders are honoured and the old migration retold.',1],
+[['highharvestide'],'Festival of Fruitful Bounty','A shared feast and a parade of animals.',1],
+[['10-15'],"God's Day",'No magic is worked today.',1],
+[['10-22'],'Starfall','Falling stars and gambling for Tymora.',1],
+[['11-15'],"Couatl's Feast",'Thanks given for the winged serpents.',1],
+[['moonfeast'],'Festival of Waning Light','Quiet prayer as the year dims.',1],
+[['12-11'],'Howldown','The guard hunts monsters for bounty.',1]];
+const leap=y=>y%4===0;
+const days=y=>MO.flatMap((_,i)=>[...span(i+1,1,30),...Object.keys(FE).filter(f=>FE[f][1]===i+1&&(f!=='shieldmeet'||leap(y)))]);
+const ord=(y,k)=>(y-1)*365+Math.floor((y-1)/4)+days(y).indexOf(k);
+const mOf=k=>FE[k]?FE[k][1]:+k.split('-')[0];
+const name=(y,k)=>(FE[k]?FE[k][0]:k.split('-')[1]+' '+MO[mOf(k)-1][0])+', '+y+' DR';
+const nth=n=>['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'][n-1];
+const VIBE=['Dawn','Morning','Highsun','Afternoon','Dusk','Sunset','Evening','Midnight','Moondark',"Night's end"];
+const KINDS=['sessions','downtime','holidays'],PRE='ll-calendar:',LAST='ll-calendar-last';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const str=(v,n=20000)=>typeof v==='string'||typeof v==='number'?String(v).slice(0,n):'';
+const FN={'feast of the moon':'moonfeast'};for(const f in FE)FN[f]=f;
+const dstr=(y,k,yearly)=>(FE[k]?FE[k][0]:k.split('-')[1]+' '+MO[mOf(k)-1][0])+(yearly?'':' '+y);
+function when(t,yearly){
+ const s=String(t??'').trim().replace(/,|\bDR\b/gi,' ').replace(/\s+/g,' ').trim(),m=s.match(/^(.*?)(?: (\d{1,4}))?$/),d=m[1].toLowerCase(),y=+m[2]||0;
+ let k=FN[d];const q=d.match(/^(\d{1,2}) ([a-z]+)$/);
+ if(q){const i=MO.findIndex(o=>o[0].toLowerCase()===q[2]);if(i>=0&&+q[1]>=1&&+q[1]<=30)k=(i+1)+'-'+(+q[1])}
+ return !k||(!yearly&&(!y||!days(y).includes(k)))?null:{y,k}}
+
+let C=null,preview=false,Y=1491,M=1,sel={y:1491,k:'1-1'},ed=null,pend=null,undo=null;
+const keyOf=c=>PRE+c.role+':'+c.id;
+function all(){const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(PRE))try{o.push(JSON.parse(localStorage.getItem(k)))}catch(e){}}}catch(e){}return o.sort((a,b)=>a.name.localeCompare(b.name))}
+function status(t,btn){$('save').textContent=t;if(btn){const b=document.createElement('button');b.textContent=btn[0];b.onclick=btn[1];$('save').append(' ',b)}}
+function store(c){try{localStorage.setItem(keyOf(c),JSON.stringify(c));localStorage.setItem(LAST,keyOf(c));return true}catch(e){return false}}
+function save(note,btn){C.changes=(C.changes||0)+1;const ok=store(C);draw();
+ if(!ok)status('This browser would not save the change. Use Save DM file now so you don\'t lose it.');else saved(note,btn)}
+function saved(note,btn){if(C.role!=='dm'){status('Saved on this device. Open a new file or link from your DM to update it.');return}
+ const n=C.changes||0;status((note?note+' ':'')+'Saved on this device. '+(n?n+(n===1?' change':' changes')+' since you last saved your DM file.':'Your DM file is up to date.'),btn)}
+
+function playerCopy(c){const keep=(a,f)=>a.filter(e=>!e.hidden).map(f),base=e=>({id:e.id,y:e.y,k:e.k,title:e.title,body:e.body,when:e.when});
+ return {id:c.id,name:c.name,role:'player',sy:c.sy,sk:c.sk,ny:c.ny,nk:c.nk,fan:c.fan,party:[...c.party],sessions:keep(c.sessions,base),downtime:keep(c.downtime,e=>({...base(e),char:e.char})),holidays:keep(c.holidays,base)}}
+function toFile(c){const d=c.role==='dm',f=(e,yr)=>({date:dstr(e.y,e.k,yr),...(e.char?{character:e.char}:{}),title:e.title,body:e.body,...(e.when?{when:e.when}:{}),...(d&&e.dm?{dmNotes:e.dm}:{}),...(d&&e.hidden?{hidden:true}:{})});
+ const by=a=>[...a].sort((x,y)=>ord(y.y,y.k)-ord(x.y,x.k)).map(e=>f(e));
+ return {format:'lower-levels-calendar',version:1,audience:c.role,id:c.id,name:c.name,start:dstr(c.sy,c.sk),now:dstr(c.ny,c.nk),showFanMade:c.fan,party:c.party,sessions:by(c.sessions),downtime:by(c.downtime),holidays:c.holidays.map(e=>f(e,true))}}
+function fromFile(j,fileName){
+ if(!j||typeof j!=='object'||!KINDS.some(k=>Array.isArray(j[k])))throw Error('shape');
+ const a=when(j.start)||{y:1491,k:'1-1'},n=when(j.now)||a,skip=[],rd=(k,yr)=>(Array.isArray(j[k])?j[k]:[]).slice(0,5000).flatMap(e=>{if(!e||typeof e!=='object')return [];const w=when(e.date,yr);if(!w){skip.push(str(e.date,40)||'no date');return []}
+  return [{id:uid(),...w,title:str(e.title,160),body:str(e.body),when:VIBE.includes(e.when)?e.when:'',dm:str(e.dmNotes),hidden:e.hidden===true,...(k==='downtime'?{char:str(e.character,120)||'Someone'}:{})}]});
+ return {c:{id:str(j.id,60).replace(/[^\w-]/g,'')||'',name:str(j.name,120)||(fileName||'').replace(/\.json$/i,'').replace(/[-_]+/g,' ').replace(/\b[a-z]/g,x=>x.toUpperCase())||'Campaign',role:'dm',sy:a.y,sk:a.k,ny:n.y,nk:n.k,fan:j.showFanMade!==false,party:(Array.isArray(j.party)?j.party:[]).map(p=>str(p,120)).filter(Boolean).slice(0,40),sessions:rd('sessions'),downtime:rd('downtime'),holidays:rd('holidays',true),changes:0,playerFile:j.audience==='dm'?'':str(fileName,120)},aud:j.audience,skip}}
+
+const V=()=>preview&&C.role==='dm'?playerCopy(C):C;
+const dmv=()=>C.role==='dm'&&!preview;
+const hol=(v,k)=>[...HO.filter(h=>h[0].includes(k)&&(v.fan||!h[3])).map(h=>({n:h[1],t:h[2],fan:h[3]})),...v.holidays.filter(e=>e.k===k).map(e=>({n:e.title,t:e.body,e}))];
+const on=(e,y,k)=>e.y===y&&e.k===k;
+function grid(){const v=V();
+ $('mh').textContent=MO[M-1][0]+' '+Y;$('ms').textContent='"'+MO[M-1][1]+'"'+(YN[Y]?', Year of '+YN[Y]:'');
+ $('months').innerHTML=MO.map((m,i)=>`<button data-m="${i+1}" aria-current="${i+1===M}">${m[0]}</button>`).join('');
+ const cell=k=>{const h=hol(v,k),s=v.sessions.filter(e=>on(e,Y,k)),so=s.filter(e=>!e.hidden),sx=s.length-so.length,d=[...new Set(v.downtime.filter(e=>on(e,Y,k)).map(e=>e.char))],now=v.ny===Y&&v.nk===k;
+  return {h,now,p:sel.y===Y&&sel.k===k,lab:[name(Y,k),...h.map(x=>x.n),so.length&&'session notes',sx&&'hidden notes',d.length&&'downtime: '+d.join(', '),now&&'the party is here'].filter(Boolean).join('. '),
+  mk:s.length||d.length?`<span class="m">${so.length?'<i class="s">Session</i>':''}${sx?'<i class="x">Secret</i>':''}${d.map(n=>`<i>${esc([...n][0])}</i>`).join('')}</span>`:''}};
+ $('cal').innerHTML=[0,1,2].map(t=>`<div class="ten">${['First','Second','Third'][t]} tenday</div><div class="g">${span(M,t*10+1,t*10+10).map(k=>{const c=cell(k);return `<button class="d${c.now?' n':''}" data-k="${k}" aria-pressed="${c.p}" aria-label="${esc(c.lab)}"><b>${k.split('-')[1]}</b>${c.h[0]?`<span class="h">${esc(c.h[c.h.length-1].n)}</span>`:''}${c.mk}</button>`}).join('')}</div>`).join('')
+ +days(Y).filter(k=>FE[k]&&FE[k][1]===M).map(k=>{const c=cell(k);return `<button class="f" data-k="${k}" aria-pressed="${c.p}"><span><b>${FE[k][0]}</b><small>${c.now?'The party is here. ':''}Festival day after 30 ${MO[M-1][0]}${c.h.slice(1).map(x=>', also '+esc(x.n)).join('')}</small></span>${c.mk}</button>`}).join('')}
+const priv=e=>(dmv()&&e.dm?`<div class="dm"><b>DM notes</b>${esc(e.dm)}</div>`:'');
+const edb=(k,e)=>dmv()?`<button data-ed="${k}/${esc(e.id)}">Edit</button>`:'';
+const lock=e=>dmv()&&e.hidden?' <span class="lock">Hidden from players</span>':'';
+const ent=(k,e,who)=>`<div class="e"><strong>${esc(who||e.title||'Session')}</strong>${e.when?` <span class="mut">${esc(e.when)}</span>`:''}${lock(e)}${who&&e.title?`<p><b>${esc(e.title)}</b></p>`:''}${e.body?`<p>${esc(e.body)}</p>`:''}${priv(e)}${edb(k,e)}</div>`;
+function day(){const v=V(),{y,k}=sel,n=ord(y,k)-ord(v.sy,v.sk)+1,d=+k.split('-')[1],s=v.sessions.filter(e=>on(e,y,k)),t=v.downtime.filter(e=>on(e,y,k)),h=hol(v,k),now=v.ny===y&&v.nk===k;
+ $('day').innerHTML=`<h2>${name(y,k)}</h2><p class="mut" style="margin:4px 0">${FE[k]?'A festival day, outside any month':`The ${nth((d-1)%10+1)} day of the ${nth(Math.ceil(d/10))} tenday`}${n>0?`. Day ${n} of the campaign`:''}${now?'. <b>The party is here</b>':''}</p>
+ <div class="row"><button data-step="-1">&larr; Day before</button><button data-step="1">Day after &rarr;</button>${dmv()&&!now?'<button data-now>Move party here</button>':''}</div>
+ ${h.length?`<ul class="hol">${h.map(x=>`<li><b>${esc(x.n)}</b>${x.fan?' <span class="tag">fan-made</span>':''}${x.e?lock(x.e):''}<br>${esc(x.t)}${x.e?priv(x.e)+edb('holidays',x.e):''}</li>`).join('')}</ul>`:''}
+ <h3>In the session</h3>${s.map(e=>ent('sessions',e)).join('')||'<p class="mut">No session notes for this day.</p>'}${dmv()?'<button class="go" data-new="sessions">Add session note</button>':''}
+ <h3>Downtime</h3>${t.map(e=>ent('downtime',e,e.char)).join('')||'<p class="mut">Nobody has recorded any downtime.</p>'}${dmv()?'<button class="leaf" data-new="downtime">Add downtime</button>':''}`}
+function chron(){const v=V(),w=$('who'),o=w.value,cs=[...new Set([...v.party,...v.downtime.map(e=>e.char)])];
+ w.innerHTML='<option value="">Everything</option><option value="s">Sessions only</option>'+cs.map(c=>`<option value="c:${esc(c)}">${esc(c)}'s downtime</option>`).join('');w.value=o;if(w.selectedIndex<0)w.value='';
+ const q=$('q').value.trim().toLowerCase(),A=[...v.sessions.map(e=>({...e,w:'Session'})),...v.downtime.map(e=>({...e,w:e.char}))];
+ const a=A.filter(e=>(!w.value||(w.value==='s'?!e.char:e.char===w.value.slice(2)))&&(!q||[e.title,e.body,e.w,dmv()?e.dm:''].join(' ').toLowerCase().includes(q))).sort((a,b)=>ord(b.y,b.k)-ord(a.y,a.k));
+ $('list').innerHTML=a.map(e=>`<button data-y="${e.y}" data-k="${esc(e.k)}"><b>${esc(name(e.y,e.k))}</b><span><b>${esc(e.w)}${e.title?': '+esc(e.title):''}</b>${lock(e)}<p>${esc(e.body||(dmv()?e.dm:''))}</p></span></button>`).join('')||`<p>${A.length?'Nothing matches that search.':'The first page is blank. Click a day to begin.'}</p>`}
+function draw(){const has=!!C;$('app').hidden=$('tools').hidden=!has;$('hello').hidden=has;$('banner').hidden=!(has&&C.role==='dm'&&preview);
+ if(!has){$('ttl').textContent='Campaign Calendar';$('now').textContent='A Forgotten Realms calendar for you and your players';return}
+ const dm=C.role==='dm';$('ttl').textContent=C.name;$('now').textContent='The party is at '+name(C.ny,C.nk);
+ $('camp').innerHTML=all().map(c=>`<option value="${esc(keyOf(c))}">${esc(c.name)} (${c.role==='dm'?'DM':'player'})</option>`).join('')||`<option>${esc(C.name)}</option>`;$('camp').value=keyOf(C);
+ $('seg').hidden=$('bShare').hidden=$('bBack').hidden=!dm;$('bSet').textContent=dm?'Settings':'Remove';
+ $('vDm').setAttribute('aria-pressed',!preview);$('vPl').setAttribute('aria-pressed',preview);grid();day();chron()}
+function openC(c){C=c;preview=false;undo=null;sel={y:c.ny,k:c.nk};Y=c.ny;M=mOf(c.nk);try{localStorage.setItem(LAST,keyOf(c))}catch(e){}draw();saved()}
+function pick(y,k,scroll){sel={y,k};Y=y;M=mOf(k);grid();day();if(scroll&&innerWidth<=860)$('day').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}
+function month(d){M+=d;if(M<1){if(Y<2){M=1;return}M=12;Y--}if(M>12){M=1;Y++}grid()}
+function step(n){const l=days(sel.y),i=l.indexOf(sel.k)+n;if(i<0){if(sel.y>1)pick(sel.y-1,'12-30')}else if(i>=l.length)pick(sel.y+1,'1-1');else pick(sel.y,l[i])}
+$('prev').onclick=()=>month(-1);$('next').onclick=()=>month(1);
+$('months').onclick=e=>{const b=e.target.closest('[data-m]');if(b){M=+b.dataset.m;grid()}};
+$('goNow').onclick=()=>pick(C.ny,C.nk);
+$('cal').onclick=e=>{const b=e.target.closest('[data-k]');if(b){const k=b.dataset.k;pick(Y,k,true);$('cal').querySelector(`[data-k="${k}"]`)?.focus({preventScroll:true})}};
+$('list').onclick=e=>{const b=e.target.closest('[data-k]');if(b){pick(+b.dataset.y,b.dataset.k);$('day').scrollIntoView({block:'center'})}};
+$('q').oninput=$('who').onchange=chron;
+$('vDm').onclick=()=>{preview=false;draw()};$('vPl').onclick=()=>{preview=true;draw()};
+$('camp').onchange=()=>{const c=all().find(c=>keyOf(c)===$('camp').value);if(c)openC(c)};
+document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))e.target.closest('dialog').close()});
+$('day').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.step)step(+d.step);else if(d.new)editE(d.new,null);else if(d.ed){const [k,id]=d.ed.split('/'),x=C[k].find(v=>v.id===id);if(x)editE(k,x)}
+ else if('now' in d){C.ny=sel.y;C.nk=sel.k;save('Party moved.')}};
+
+function kindUi(){const k=$('eKind').value;$('eCw').hidden=k!=='downtime';$('eWw').hidden=k==='holidays'}
+$('eKind').onchange=kindUi;
+$('eWhen').innerHTML='<option value="">Not important</option>'+VIBE.map(v=>`<option>${esc(v)}</option>`).join('');
+function editE(kind,x){ed=x?{kind,id:x.id}:null;x=x||{y:sel.y,k:sel.k};
+ $('eH').textContent=ed?'Edit entry':'Add an entry';$('eKind').value=kind;$('eDate').value=dstr(x.y||sel.y,x.k);
+ $('eChar').innerHTML=[...new Set([...C.party,...(x.char?[x.char]:[])])].map(c=>`<option>${esc(c)}</option>`).join('');if(x.char)$('eChar').value=x.char;
+ $('eTitle').value=x.title||'';$('eBody').value=x.body||'';$('eDm').value=x.dm||'';$('eWhen').value=x.when||'';$('eHide').checked=!!x.hidden;
+ $('eDel').hidden=!ed;$('eErr').textContent='';kindUi();$('dE').showModal();$('eTitle').focus()}
+$('fE').onsubmit=e=>{e.preventDefault();const k=$('eKind').value,yr=k==='holidays',w=when($('eDate').value,yr),t=$('eTitle').value.trim(),b=$('eBody').value.trim(),m=$('eDm').value.trim(),er=x=>$('eErr').textContent=x;
+ if(!w)return er('That date isn\'t on the calendar. Try "4 Ches 1491".');if(!t&&!b&&!m)return er('Write a title or a note first.');if(yr&&!t)return er('A holiday needs a name.');
+ if(k==='downtime'&&!$('eChar').value)return er('Add your characters in Settings first.');
+ const o={id:ed?ed.id:uid(),y:w.y,k:w.k,title:t,body:b,dm:m,when:yr?'':$('eWhen').value,hidden:$('eHide').checked,...(k==='downtime'?{char:$('eChar').value}:{})};
+ if(ed&&ed.kind===k)C[k]=C[k].map(v=>v.id===o.id?o:v);else{if(ed)C[ed.kind]=C[ed.kind].filter(v=>v.id!==ed.id);C[k].push(o)}
+ $('dE').close();sel={y:yr?sel.y:o.y,k:o.k};if(!days(sel.y).includes(sel.k))sel.k='1-1';Y=sel.y;M=mOf(sel.k);save()};
+$('eDel').onclick=()=>{const {kind,id}=ed,i=C[kind].findIndex(v=>v.id===id),x=C[kind][i];C[kind].splice(i,1);$('dE').close();const own=C;save('Entry deleted.',['Undo',()=>{if(C!==own)return;C[kind].splice(i,0,x);save('Entry restored.')}])};
+
+let mk=false;
+function settings(isNew){mk=isNew;const c=isNew?{name:'',sy:1491,sk:'1-1',ny:1491,nk:'1-1',party:[],fan:false}:C;
+ $('sH').textContent=isNew?'New campaign':'Campaign settings';$('sName').value=c.name;$('sStart').value=dstr(c.sy,c.sk);$('sNow').value=dstr(c.ny,c.nk);$('sParty').value=c.party.join('\n');$('sFan').checked=c.fan;
+ $('sDel').hidden=isNew;$('sDel').textContent='Delete campaign';$('sErr').textContent='';$('dS').showModal();$('sName').focus()}
+$('fS').onsubmit=e=>{e.preventDefault();const a=when($('sStart').value),n=when($('sNow').value),nm=$('sName').value.trim();
+ if(!nm)return $('sErr').textContent='Give the campaign a name.';if(!a||!n)return $('sErr').textContent='One of those dates isn\'t on the calendar. Try "4 Ches 1491".';
+ const o={name:nm,sy:a.y,sk:a.k,ny:n.y,nk:n.k,fan:$('sFan').checked,party:[...new Set($('sParty').value.split('\n').map(s=>s.trim()).filter(Boolean))]};
+ $('dS').close();if(mk){openC({id:uid(),role:'dm',sessions:[],downtime:[],holidays:[],playerFile:'',changes:0,...o});navigator.storage?.persist?.().catch(()=>{})}else Object.assign(C,o);save()};
+const remove=()=>{try{localStorage.removeItem(keyOf(C))}catch(e){}const n=all()[0];if(n)openC(n);else{C=null;draw()}};
+$('sDel').onclick=()=>{if($('sDel').textContent!=='Delete for good?'){$('sDel').textContent='Delete for good?';$('sErr').textContent='This can\'t be undone. Save your DM file first if you might want it.';return}$('dS').close();remove()};
+$('bSet').onclick=()=>{if(C.role==='dm')return settings(false);if($('bSet').textContent!=='Really remove?'){$('bSet').textContent='Really remove?';return}remove()};
+$('bNew').onclick=$('hNew').onclick=()=>settings(true);
+
+const slug=s=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'campaign';
+function down(o,f){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)+'\n'],{type:'application/json'}));a.download=f;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('bBack').onclick=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');down(toFile(C),slug(C.name)+'-DM-ONLY-'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'.json');C.changes=0;store(C);status('DM file saved to your downloads. It contains your secrets, so don\'t send it to players.')};
+const pname=()=>C.playerFile||slug(C.name)+'-player.json';
+$('bShare').onclick=()=>{const a=KINDS.flatMap(k=>C[k]),h=a.filter(e=>e.hidden).length,n=a.filter(e=>e.dm&&!e.hidden).length,s=a.length-h;
+ $('pInfo').textContent=`Players get ${s} ${s===1?'entry':'entries'}. Staying private: ${h} hidden ${h===1?'entry':'entries'}${n?` and the DM notes on ${n} shared ${n===1?'entry':'entries'}`:''}. The file will be called ${pname()}.`;$('pErr').textContent='';$('pOut').hidden=true;$('dP').showModal()};
+$('pFile').onclick=()=>{down(toFile(playerCopy(C)),pname());$('pErr').textContent='Player file downloaded.'};
+const pipe=async(b,s)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
+$('pLink').onclick=async()=>{try{
+ const z=await pipe(new TextEncoder().encode(JSON.stringify(toFile(playerCopy(C)))),new CompressionStream('deflate-raw'));let b='';z.forEach(x=>b+=String.fromCharCode(x));
+ const u=location.href.split('#')[0]+'#p='+btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ $('pOut').value=u;$('pOut').hidden=false;const long=u.length>1900?' It is too long for a Discord message, so send the file there instead.':'';
+ try{await navigator.clipboard.writeText(u);$('pErr').textContent='Link copied.'+long}catch(e){$('pOut').select();$('pErr').textContent='Copy the link below.'+long}
+ }catch(e){$('pErr').textContent='This browser can\'t make links. Use the player file.'}};
+async function readLink(){const m=location.hash.match(/^#p=([\w-]+)$/);if(!m)return false;
+ history.replaceState(null,'',location.pathname+location.search);
+ try{const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),z=await pipe(Uint8Array.from(b,c=>c.charCodeAt(0)),new DecompressionStream('deflate-raw'));if(z.length>5e6)throw 0;
+  take(fromFile(JSON.parse(new TextDecoder().decode(z)),''),'player');return true}catch(e){tell('That link is incomplete or damaged. Ask your DM to send it again, or to send the file.');return false}}
+const tell=t=>{$('iInfo').textContent=t;$('iRole').hidden=$('iGo').hidden=$('iCopy').hidden=true;$('iWarn').textContent='';if(!$('dI').open)$('dI').showModal()};
+function take(r,role,both){const c=r.c;c.role=role;if(!c.id||both)c.id=both?uid():(all().find(x=>x.role===role&&x.name===c.name)?.id||uid());
+ if(role==='player')for(const k of KINDS)c[k]=c[k].filter(e=>!e.hidden).map(e=>({...e,dm:''}));
+ const ok=store(c);openC(c);if(!ok)status('This browser would not save the calendar, so it will be gone when you close the page.');else if(r.skip.length)status('Opened, but these dates were not understood and were left out: '+r.skip.slice(0,6).join('; ')+'.')}
+function warn(){const role=$('iAs').value,c=pend.c,x=all().find(o=>o.role===role&&(c.id?o.id===c.id:o.name===c.name)),clash=x&&role==='dm';
+ $('iWarn').textContent=clash?`You already have a DM copy of "${x.name}" here. Replace it with this file, or keep both?`:role==='player'&&pend.aud==='dm'?'This is a DM file. Secrets will be left out if you open it as a player.':'';$('iGo').textContent=clash?'Replace':'Open';$('iCopy').hidden=!clash;}
+$('iAs').onchange=warn;$('iGo').onclick=()=>{$('dI').close();take(pend,$('iAs').value)};$('iCopy').onclick=()=>{$('dI').close();take(pend,$('iAs').value,true)};
+$('bOpen').onclick=$('hOpen').onclick=$('hBack').onclick=()=>$('file').click();
+$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
+ try{if(f.size>1e7)throw 0;pend=fromFile(JSON.parse(await f.text()),f.name);const c=pend.c;
+  $('iInfo').textContent=`"${c.name}": ${c.sessions.length} session, ${c.downtime.length} downtime and ${c.holidays.length} holiday entries. The party is at ${name(c.ny,c.nk)}.`;
+  $('iRole').hidden=$('iGo').hidden=false;$('iAs').value=pend.aud==='player'?'player':'dm';warn();$('dI').showModal()}
+ catch(e){tell(e instanceof SyntaxError?'That file has a typo in it, so it can\'t be read. Look for a missing or extra comma.':'That doesn\'t look like a calendar file.')}};
+addEventListener('storage',e=>{if(C&&e.key===keyOf(C)&&e.newValue&&!document.querySelector('dialog[open]')){try{C=JSON.parse(e.newValue);draw();status('Updated from another tab.')}catch(x){}}});
+addEventListener('hashchange',readLink);
+(async()=>{let l='';try{l=localStorage.getItem(LAST)||''}catch(e){}const a=all(),c=a.find(c=>keyOf(c)===l)||a[0];if(c)openC(c);else draw();await readLink()})();
+}
+</script></body></html>
