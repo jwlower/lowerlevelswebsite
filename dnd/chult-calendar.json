@@ -1,0 +1,30 @@
+{
+  "start": "1 Ches 1491",
+  "now": "1 Ches 1491",
+  "showFanMade": true,
+  "party": [
+    "Ungoro Goro",
+    "Gross Tonnage",
+    "Ulaga",
+    "Mrist"
+  ],
+  "sessions": [
+    {
+      "date": "1 Ches 1491",
+      "title": "Bound for Port Nyanzaru",
+      "body": "The party is at sea with Remallia, a week after the curse was identified. She is thinner and her spells come slower, but she hasn't stopped working. Orders: find Soggy Wren at the Harper safehouse, then find the Soulmonger and end the Death Curse."
+    },
+    {
+      "date": "24 Alturiak 1491",
+      "title": "Before Chult: the Death Curse",
+      "body": "After a quiet month, the Harpers noticed that people once raised from the dead were withering, and that resurrection magic had stopped working. Remallia is one of the afflicted. The source is an artifact somewhere in Chult called the Soulmonger, and the Red Wizards of Thay are after it too."
+    },
+    {
+      "date": "25 Hammer 1491",
+      "title": "Before Chult: the Black Lake",
+      "body": "Deep under the Stone Tooth, the party faced Nightscale, the young black dragon of the Black Lake. She killed Remallia Haventree. Gross Tonnage took the opening and struck the dragon down, and Ungoro Goro brought Remallia back with a scroll of revivify."
+    }
+  ],
+  "downtime": [],
+  "holidays": []
+}
